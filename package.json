@@ -1,0 +1,31 @@
+{
+  "name": "libaku-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Libaku AI - veille des appels d'offres, subventions et appels a l'innovation (CO ITECH SOLUTIONS)",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "worker": "node worker/run.mjs",
+    "worker:collect": "node worker/collect.mjs",
+    "worker:extract": "node worker/extract.mjs",
+    "worker:score": "node worker/score.mjs"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.47.0",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}

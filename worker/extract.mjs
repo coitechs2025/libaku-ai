@@ -1,0 +1,152 @@
+// Etape 2 : l'IA lit chaque page brute et en extrait une fiche structuree.
+// Un champ introuvable reste vide : le modele ne doit jamais inventer.
+import { pathToFileURL } from "node:url";
+import { db } from "./lib/db.mjs";
+import { normaliser, sha256 } from "./lib/util.mjs";
+
+const MODELE = process.env.LLM_MODEL ?? "claude-haiku-5-5";
+const LOT = Number(process.env.EXTRACT_BATCH_SIZE ?? 20);
+
+const CONSIGNE = `Tu es l'assistant d'extraction de Libaku AI. On te donne le texte d'une page web
+qui peut contenir un appel d'offres, une subvention ou un appel a l'innovation.
+Reponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec ces cles :
+{
+  "est_opportunite": boolean,            // false si la page n'est pas une opportunite ouverte
+  "famille": "marche" | "subvention" | "innovation",
+  "type": string|null,                   // AO, RFP, RFQ, AMI, EOI, grant, prix, accelerateur...
+  "titre": string,
+  "organisme": string|null,
+  "pays": string[],                      // codes ISO a 2 lettres, ex. ["CD"]
+  "secteurs": string[],                  // en francais, minuscules
+  "montant_min": number|null,
+  "montant_max": number|null,
+  "devise": string|null,                 // USD, EUR, CDF...
+  "date_limite": string|null,            // ISO 8601, ex. 2027-01-15T16:00:00+01:00
+  "date_publication": string|null,
+  "documents_requis": string[],
+  "organisations_eligibles": string[],   // ex. ["ONG", "startup", "entreprise"]
+  "cofinancement_pct": number|null,
+  "duree_mois": number|null,
+  "consortium": boolean|null,
+  "prise_de_participation": boolean|null, // innovation : true si l'investisseur prend des parts
+  "stades_startup": string[],            // idee, prototype, premiers_revenus, croissance
+  "anciennete_max_ans": number|null,
+  "age_max_fondateurs": number|null,
+  "langue_origine": string|null,         // fr, en...
+  "resume_fr": string                    // 3 phrases maximum, en francais
+}
+Regle absolue : si une information n'est pas ecrite dans la page, mets null ou [] ; n'invente rien.`;
+
+async function appelerModele(texte) {
+  const reponse = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MODELE,
+      max_tokens: 1500,
+      system: CONSIGNE,
+      messages: [{ role: "user", content: texte.slice(0, 15_000) }],
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!reponse.ok) throw new Error(`API ${reponse.status} : ${await reponse.text()}`);
+  const corps = await reponse.json();
+  const brut = corps.content?.map((c) => c.text ?? "").join("") ?? "";
+  const json = brut.slice(brut.indexOf("{"), brut.lastIndexOf("}") + 1);
+  return JSON.parse(json);
+}
+
+const enDate = (v) => {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+export async function extraireLot() {
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY manquante");
+
+  const { data: pages, error } = await db
+    .from("raw_items")
+    .select("id, source_id, url, content")
+    .is("processed_at", null)
+    .order("collected_at", { ascending: true })
+    .limit(LOT);
+  if (error) throw error;
+
+  let creees = 0;
+  for (const page of pages) {
+    try {
+      const f = await appelerModele(page.content ?? "");
+      if (f.est_opportunite && f.titre) {
+        const deadline = enDate(f.date_limite);
+        const empreinte = sha256(
+          `${normaliser(f.organisme ?? "")}|${normaliser(f.titre)}|${deadline?.slice(0, 10) ?? ""}`
+        );
+        const famille = ["marche", "subvention", "innovation"].includes(f.famille)
+          ? f.famille
+          : "marche";
+        const { error: e } = await db.from("opportunities").upsert(
+          {
+            source_id: page.source_id,
+            raw_item_id: page.id,
+            family: famille,
+            opp_type: f.type,
+            title: f.titre,
+            issuer: f.organisme,
+            countries: f.pays ?? [],
+            sectors: f.secteurs ?? [],
+            amount_min: f.montant_min,
+            amount_max: f.montant_max,
+            currency: f.devise,
+            amount_usd: f.devise === "USD" ? f.montant_max ?? f.montant_min : null,
+            deadline,
+            published_at: enDate(f.date_publication),
+            required_documents: f.documents_requis ?? [],
+            eligible_org_types: f.organisations_eligibles ?? [],
+            cofinancing_pct: f.cofinancement_pct,
+            duration_months: f.duree_mois,
+            is_consortium: f.consortium,
+            is_dilutive: f.prise_de_participation,
+            startup_stages: f.stades_startup ?? [],
+            max_company_age_years: f.anciennete_max_ans,
+            max_founder_age: f.age_max_fondateurs,
+            original_language: f.langue_origine,
+            summary_fr: f.resume_fr,
+            url: page.url,
+            fingerprint: empreinte,
+            status: deadline && new Date(deadline) < new Date() ? "clos" : "ouvert",
+          },
+          // Meme empreinte = meme annonce vue sur un autre site : on ne la duplique pas.
+          { onConflict: "fingerprint", ignoreDuplicates: true }
+        );
+        if (e) throw e;
+        creees++;
+      }
+      await db
+        .from("raw_items")
+        .update({ processed_at: new Date().toISOString(), process_error: null })
+        .eq("id", page.id);
+    } catch (e) {
+      console.error(`Extraction echouee pour ${page.url} : ${e.message}`);
+      await db
+        .from("raw_items")
+        // Marquee comme traitee pour ne pas repayer l'IA en boucle ; l'erreur reste visible.
+        .update({ processed_at: new Date().toISOString(), process_error: String(e.message).slice(0, 500) })
+        .eq("id", page.id);
+    }
+  }
+  return creees;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  extraireLot()
+    .then((n) => console.log(`Extraction terminee (${n} opportunites).`))
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });
+}
