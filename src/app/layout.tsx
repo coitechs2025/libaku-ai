@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 
+// Toutes les pages sont rendues a la demande : le CDN Hostinger ignore l'en-tete
+// "Vary: rsc" et servait la version technique (RSC) des pages mises en cache.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Libaku AI - Appels d'offres, subventions et innovation en RDC",
   description:
