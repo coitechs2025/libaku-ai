@@ -8,8 +8,13 @@ const debut = Date.now();
 try {
   const pages = await collecterTout();
   console.log(`[1/3] ${pages} pages collectees`);
-  const opps = await extraireLot();
-  console.log(`[2/3] ${opps} opportunites extraites`);
+  if (process.env.ANTHROPIC_API_KEY) {
+    const opps = await extraireLot();
+    console.log(`[2/3] ${opps} opportunites extraites`);
+  } else {
+    // Sans cle IA, les pages collectees attendent : elles seront extraites des que la cle sera ajoutee.
+    console.log("[2/3] extraction sautee : ANTHROPIC_API_KEY absente");
+  }
   const matches = await scorerTout();
   console.log(`[3/3] ${matches} correspondances calculees`);
 } catch (e) {
