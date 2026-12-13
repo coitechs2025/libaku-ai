@@ -49,7 +49,7 @@ export default function Inscription() {
       <div className="contenu"><Logo /></div>
       <div className="acces-boite">
         <h1>Créer le compte de votre organisation</h1>
-        <p className="intro">Gratuit pendant le pilote. Vous aurez accès à toutes les fonctions : opportunités, scores, alertes et registre légal.</p>
+        <p className="intro">Une fois le compte créé, vous avez accès à toutes les fonctions : opportunités, scores, alertes et registre légal.</p>
         {etat === "confirmer" ? (
           <div className="carte">
             <h2 style={{ fontSize: 24 }}>Confirmez votre adresse e-mail</h2>
