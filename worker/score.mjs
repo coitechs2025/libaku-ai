@@ -67,7 +67,10 @@ function scorer(org, opp, piecesValides) {
   const explication = raisons.length
     ? raisons.join(" ; ")
     : "profil général compatible, à examiner";
-  return { score, explication, manquantes };
+  return {
+    score, explication, manquantes,
+    details: { pertinence, eligibilite: Math.max(0, eligibilite), faisabilite: Math.max(0, pratique) },
+  };
 }
 
 export async function scorerTout() {
@@ -99,6 +102,7 @@ export async function scorerTout() {
         score: r.score,
         explanation: r.explication,
         missing_documents: r.manquantes,
+        score_details: r.details,
       };
     }).filter((l) => l.score >= 30); // sous 30, l'annonce n'est pas proposee
 

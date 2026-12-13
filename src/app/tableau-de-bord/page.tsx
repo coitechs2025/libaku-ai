@@ -1,49 +1,47 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { deconnexion, mettreAJourSuivi, signalerErreur } from "../actions";
+import { mettreAJourSuivi } from "../actions";
+import { CoquilleApp } from "@/components/CoquilleApp";
+import { IcoSignet } from "@/components/Icones";
+import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
 
 type Opportunite = {
   id: string;
   title: string;
   issuer: string | null;
   family: "marche" | "subvention" | "innovation";
-  opp_type: string | null;
   deadline: string | null;
-  url: string;
-  summary_fr: string | null;
-  amount_usd: number | null;
+  amount_min: number | null;
+  amount_max: number | null;
+  currency: string | null;
   is_dilutive: boolean | null;
+  created_at: string;
 };
 
 type Correspondance = {
   id: string;
   score: number;
   explanation: string | null;
-  status: string;
   is_favorite: boolean;
-  feedback: string | null;
   missing_documents: string[];
   opportunities: Opportunite | null;
 };
 
-const FAMILLES: Record<string, string> = {
-  marche: "Marchés",
-  subvention: "Subventions",
-  innovation: "Innovation et startups",
-};
-
-function joursRestants(deadline: string | null) {
-  if (!deadline) return null;
-  return Math.ceil((new Date(deadline).getTime() - Date.now()) / 86_400_000);
-}
+const ONGLETS: [string, string][] = [
+  ["", "Toutes"],
+  ["marche", "Marchés"],
+  ["subvention", "Subventions"],
+  ["innovation", "Innovation"],
+];
 
 export default async function TableauDeBord({
   searchParams,
 }: {
-  searchParams: Promise<{ famille?: string }>;
+  searchParams: Promise<{ famille?: string; vue?: string }>;
 }) {
-  const { famille } = await searchParams;
+  const { famille, vue } = await searchParams;
+  const sauvegardes = vue === "sauvegardes";
   const supabase = await createClient();
 
   const { data: membre } = await supabase
@@ -53,113 +51,127 @@ export default async function TableauDeBord({
     .maybeSingle();
   if (!membre) redirect("/demarrage");
 
-  let requete = supabase
+  const { data, error } = await supabase
     .from("matches")
     .select(
-      "id, score, explanation, status, is_favorite, feedback, missing_documents, opportunities!inner(id, title, issuer, family, opp_type, deadline, url, summary_fr, amount_usd, is_dilutive)"
+      "id, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
     )
     .eq("organization_id", membre.organization_id)
     .neq("status", "ignore")
     .order("score", { ascending: false })
-    .limit(60);
-  if (famille && FAMILLES[famille]) requete = requete.eq("opportunities.family", famille);
+    .limit(200);
 
-  const { data, error } = await requete;
-  const lignes = (data ?? []) as unknown as Correspondance[];
-  const nomEntreprise =
-    (membre.organizations as unknown as { name: string } | null)?.name ?? "Votre entreprise";
+  const toutes = ((data ?? []) as unknown as Correspondance[]).filter((m) => m.opportunities);
+  const ouvertes = toutes.filter((m) => {
+    const j = joursRestants(m.opportunities!.deadline);
+    return j === null || j >= 0;
+  });
+
+  // Chiffres du haut, calcules sur les opportunites encore ouvertes
+  const ilYa7j = Date.now() - 7 * 86_400_000;
+  const nouvelles = ouvertes.filter((m) => new Date(m.opportunities!.created_at).getTime() >= ilYa7j).length;
+  const fortes = ouvertes.filter((m) => m.score >= 80).length;
+  const urgentes = ouvertes.filter((m) => {
+    const j = joursRestants(m.opportunities!.deadline);
+    return j !== null && j <= 7;
+  }).length;
+  const pieces = ouvertes.filter((m) => m.missing_documents.length > 0).length;
+
+  const lignes = ouvertes
+    .filter((m) => !sauvegardes || m.is_favorite)
+    .filter((m) => !famille || m.opportunities!.family === famille)
+    .slice(0, 60);
+
+  const nom = (membre.organizations as unknown as { name: string } | null)?.name ?? "Votre organisation";
+  const aujourdhui = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kinshasa" });
+  const lien = (f: string) => {
+    const p = new URLSearchParams();
+    if (sauvegardes) p.set("vue", "sauvegardes");
+    if (f) p.set("famille", f);
+    const q = p.toString();
+    return `/tableau-de-bord${q ? `?${q}` : ""}`;
+  };
 
   return (
-    <main className="conteneur">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>{nomEntreprise}</h1>
+    <CoquilleApp actif={sauvegardes ? "sauvegardes" : "opportunites"}>
+      <header className="entete-page">
         <div>
-          <Link href="/profil" className="discret">Profil</Link>{" "}
-          <form action={deconnexion} style={{ display: "inline" }}>
-            <button className="discret" style={{ background: "none", border: 0, cursor: "pointer" }}>
-              Se déconnecter
-            </button>
-          </form>
+          <p className="discret" style={{ margin: 0, textTransform: "capitalize" }}>{aujourdhui} · {nom}</p>
+          <h1>{sauvegardes ? "Vos opportunités sauvegardées" : "Vos opportunités"}</h1>
         </div>
-      </div>
+      </header>
 
-      <p>
-        <Link href="/tableau-de-bord" className="pastille">Tout</Link>
-        {Object.entries(FAMILLES).map(([cle, nom]) => (
-          <Link key={cle} href={`/tableau-de-bord?famille=${cle}`} className="pastille">{nom}</Link>
-        ))}
-      </p>
-
-      {error && <p className="erreur">{error.message}</p>}
-      {lignes.length === 0 && (
-        <div className="carte">
-          Aucune opportunité pour l'instant. La collecte tourne toutes les 2 heures : complétez
-          votre <Link href="/profil">profil</Link> pour de meilleurs résultats.
+      {!sauvegardes && (
+        <div className="chiffres">
+          <div className="chiffre"><span>Nouvelles cette semaine</span><strong>{nouvelles}</strong></div>
+          <div className="chiffre"><span>Score de 80 ou plus</span><strong style={{ color: "var(--vert)" }}>{fortes}</strong></div>
+          <div className="chiffre"><span>Clôture sous 7 jours</span><strong style={{ color: "var(--urgent)" }}>{urgentes}</strong></div>
+          <div className="chiffre"><span>Pièces à vérifier</span><strong>{pieces}</strong></div>
         </div>
       )}
 
-      {lignes.map((m) => {
-        const o = m.opportunities;
-        if (!o) return null;
-        const jours = joursRestants(o.deadline);
-        return (
-          <article key={m.id} className="carte">
-            <div style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
-              <span className="score">{m.score}</span>
-              <div style={{ flex: 1 }}>
-                <a href={o.url} target="_blank" rel="noopener noreferrer"><strong>{o.title}</strong></a>
-                <div className="discret">
-                  {o.issuer ?? "Organisme non précisé"}
-                  {" · "}
-                  <span className="pastille">{FAMILLES[o.family]}</span>
-                  {o.family === "innovation" && o.is_dilutive === false && (
-                    <span className="pastille">Sans prise de participation</span>
-                  )}
-                  {o.family === "innovation" && o.is_dilutive === true && (
-                    <span className="pastille">Contre des parts</span>
-                  )}
-                  {o.amount_usd ? <span className="pastille">{Math.round(o.amount_usd).toLocaleString("fr-FR")} $</span> : null}
+      <nav className="onglets" aria-label="Filtrer par famille">
+        {ONGLETS.map(([cle, libelle]) => (
+          <Link key={cle || "toutes"} href={lien(cle)} className={(famille ?? "") === cle ? "onglet actif" : "onglet"}>
+            {libelle}
+          </Link>
+        ))}
+      </nav>
+
+      {error && <p className="erreur">{error.message}</p>}
+
+      <div className="liste">
+        {lignes.length === 0 && (
+          <div className="carte vide">
+            <h2>{sauvegardes ? "Aucune opportunité sauvegardée" : "Rien pour l'instant"}</h2>
+            <p className="discret" style={{ maxWidth: 520, margin: "12px auto 0", fontSize: 15 }}>
+              {sauvegardes
+                ? "Utilisez le bouton signet d'une opportunité pour la retrouver ici."
+                : "La collecte tourne toutes les deux heures. Plus votre profil est précis (secteurs, mots-clés), meilleurs sont les résultats."}
+            </p>
+            {!sauvegardes && <Link href="/profil" className="btn btn-foret" style={{ marginTop: 24 }}>Compléter mon profil</Link>}
+          </div>
+        )}
+
+        {lignes.map((m) => {
+          const o = m.opportunities!;
+          const jours = joursRestants(o.deadline);
+          const somme = montant(o.amount_min, o.amount_max, o.currency);
+          return (
+            <article key={m.id} className="opp">
+              <div className={m.score >= 80 ? "score haut" : "score"} aria-label={`Score ${m.score} sur 100`}>{m.score}</div>
+              <div className="opp-corps">
+                <div className="opp-meta">
+                  <span className={`etiquette fam-${o.family}`}>{FAMILLES[o.family]}</span>
+                  {o.issuer && <span className="discret" style={{ fontSize: 13 }}>{o.issuer}</span>}
+                  {o.family === "innovation" && o.is_dilutive === false && <span className="puce">Sans prise de participation</span>}
+                  {o.family === "innovation" && o.is_dilutive === true && <span className="puce" style={{ color: "var(--urgent)", background: "var(--urgent-pale)" }}>Contre des parts</span>}
                 </div>
-                {jours !== null && (
-                  <div className={jours <= 7 ? "urgent" : "discret"}>
-                    {jours >= 0 ? `Date limite dans ${jours} jour(s)` : "Date limite passée"}
-                  </div>
-                )}
-                {o.summary_fr && <p>{o.summary_fr}</p>}
-                {m.explanation && <p className="discret">Pourquoi : {m.explanation}</p>}
+                <Link href={`/opportunite/${m.id}`} className="opp-titre">{o.title}</Link>
+                {m.explanation && <p className="opp-pourquoi">Pourquoi : {m.explanation}</p>}
                 {m.missing_documents.length > 0 && (
-                  <p className="urgent">Pièces à vérifier : {m.missing_documents.join(", ")}</p>
+                  <p className="opp-pourquoi urgent" style={{ fontSize: 13 }}>Pièces à vérifier : {m.missing_documents.join(", ")}</p>
                 )}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              </div>
+              <div className="opp-cote">
+                <div style={{ fontSize: 14, fontWeight: 600, color: jours !== null && jours <= 7 ? "var(--urgent)" : "var(--encre)" }}>{libelleDelai(jours)}</div>
+                {somme && <div className="discret" style={{ fontSize: 13 }}>{somme}</div>}
+                <div className="opp-actions">
                   <form action={mettreAJourSuivi}>
                     <input type="hidden" name="match_id" value={m.id} />
                     <input type="hidden" name="champ" value="favori" />
                     <input type="hidden" name="valeur" value={String(!m.is_favorite)} />
-                    <button className="pastille">{m.is_favorite ? "★ Favori" : "☆ Sauvegarder"}</button>
+                    <button className="btn btn-blanc btn-icone" aria-label={m.is_favorite ? "Retirer des sauvegardes" : "Sauvegarder"} style={{ color: m.is_favorite ? "var(--vert)" : "var(--gris)" }}>
+                      <IcoSignet plein={m.is_favorite} />
+                    </button>
                   </form>
-                  <form action={mettreAJourSuivi}>
-                    <input type="hidden" name="match_id" value={m.id} />
-                    <input type="hidden" name="champ" value="feedback" />
-                    <input type="hidden" name="valeur" value="pertinent" />
-                    <button className="pastille">👍 Pertinent</button>
-                  </form>
-                  <form action={mettreAJourSuivi}>
-                    <input type="hidden" name="match_id" value={m.id} />
-                    <input type="hidden" name="champ" value="feedback" />
-                    <input type="hidden" name="valeur" value="pas_pertinent" />
-                    <button className="pastille">👎 Pas pertinent</button>
-                  </form>
-                  <form action={signalerErreur}>
-                    <input type="hidden" name="opportunity_id" value={o.id} />
-                    <input type="hidden" name="reason" value="autre" />
-                    <button className="pastille">Signaler une erreur</button>
-                  </form>
+                  <Link href={`/opportunite/${m.id}`} className="btn btn-foret" style={{ minHeight: 44, fontSize: 14, padding: "0 18px" }}>Voir la fiche</Link>
                 </div>
               </div>
-            </div>
-          </article>
-        );
-      })}
-    </main>
+            </article>
+          );
+        })}
+      </div>
+    </CoquilleApp>
   );
 }

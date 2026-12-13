@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, mettreAJourProfil } from "../actions";
+import { CoquilleApp } from "@/components/CoquilleApp";
 
 const TYPES_LEGAUX: Record<string, string> = {
   rccm: "RCCM",
@@ -44,96 +45,116 @@ export default async function Profil({
 
   const estAdmin = membre.role === "admin";
 
+  const C = (p: { id: string; label: string; children: React.ReactNode; aide?: string }) => (
+    <div className="champ"><label htmlFor={p.id}>{p.label}</label>{p.children}{p.aide && <small>{p.aide}</small>}</div>
+  );
+  const joursAvant = (d: string | null) => (d ? Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000) : null);
+
   return (
-    <main className="conteneur" style={{ maxWidth: 720 }}>
-      <h1>Profil de l'entreprise</h1>
-      {ok && <p className="discret">Enregistré.</p>}
+    <CoquilleApp actif="profil">
+      <header className="entete-page">
+        <div>
+          <p className="discret" style={{ margin: 0 }}>{org?.name}</p>
+          <h1>Profil de l'organisation</h1>
+        </div>
+      </header>
+      {ok && <p className="puce" style={{ marginTop: 16 }}>Enregistré.</p>}
       {erreur && <p className="erreur">{erreur}</p>}
       {!estAdmin && <p className="discret">Seul un administrateur peut modifier ce profil.</p>}
 
-      <form action={mettreAJourProfil} className="carte">
+      <form action={mettreAJourProfil} className="carte" style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
         <input type="hidden" name="id" value={org?.id} />
-        <label>Nom</label>
-        <input name="nom" defaultValue={org?.name ?? ""} required />
-        <label>Type</label>
-        <select name="type" defaultValue={org?.org_type ?? "entreprise"}>
-          <option value="entreprise">Entreprise / PME</option>
-          <option value="cabinet">Cabinet de conseil</option>
-          <option value="ong">ONG / ASBL</option>
-          <option value="startup">Startup</option>
-          <option value="universite">Université / centre de recherche</option>
-        </select>
-        <label>Statut juridique</label>
-        <input name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL..." />
-        <label>Année de création</label>
-        <input name="annee_creation" type="number" defaultValue={org?.created_year ?? ""} />
-        <label>Budget ou chiffre d'affaires annuel (USD)</label>
-        <input name="budget_annuel" type="number" defaultValue={org?.annual_budget_usd ?? ""} />
-        <label>Secteurs</label>
-        <input name="secteurs" defaultValue={joindre(org?.sectors)} />
-        <label>Mots-clés</label>
-        <input name="mots_cles" defaultValue={joindre(org?.keywords)} />
-        <label>Pays (codes)</label>
-        <input name="pays" defaultValue={joindre(org?.countries)} />
-        <label>Montant minimum visé (USD)</label>
-        <input name="montant_min" type="number" defaultValue={org?.amount_min_usd ?? ""} />
-        <label>Montant maximum visé (USD)</label>
-        <input name="montant_max" type="number" defaultValue={org?.amount_max_usd ?? ""} />
-        <label>Stade (startups)</label>
-        <select name="stade" defaultValue={org?.startup_stage ?? ""}>
-          <option value="">Non concerné</option>
-          <option value="idee">Idée</option>
-          <option value="prototype">Prototype</option>
-          <option value="premiers_revenus">Premiers revenus</option>
-          <option value="croissance">Croissance</option>
-        </select>
-        <label>Technologies</label>
-        <input name="technologies" defaultValue={joindre(org?.technologies)} placeholder="IA, fintech, edtech" />
-        <label>Email d'alerte</label>
-        <input name="email_alerte" type="email" defaultValue={org?.alert_email ?? ""} />
-        <label>WhatsApp</label>
-        <input name="whatsapp" defaultValue={org?.whatsapp_number ?? ""} />
-        <p />
-        <button className="bouton" disabled={!estAdmin}>Enregistrer</button>
+        <h2 style={{ fontSize: 22 }}>Identité</h2>
+        <div className="grille-champs">
+          <C id="nom" label="Nom"><input id="nom" name="nom" defaultValue={org?.name ?? ""} required /></C>
+          <C id="type" label="Type">
+            <select id="type" name="type" defaultValue={org?.org_type ?? "entreprise"}>
+              <option value="entreprise">Entreprise / PME</option>
+              <option value="cabinet">Cabinet de conseil</option>
+              <option value="ong">ONG / ASBL</option>
+              <option value="startup">Startup</option>
+              <option value="universite">Université / centre de recherche</option>
+            </select>
+          </C>
+          <C id="statut_juridique" label="Statut juridique"><input id="statut_juridique" name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL…" /></C>
+          <C id="annee_creation" label="Année de création"><input id="annee_creation" name="annee_creation" type="number" defaultValue={org?.created_year ?? ""} /></C>
+        </div>
+
+        <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
+        <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>
+        <C id="mots_cles" label="Mots-clés" aide="Les mots qui décrivent vos services : ce sont eux qui font monter le score."><input id="mots_cles" name="mots_cles" defaultValue={joindre(org?.keywords)} /></C>
+        <div className="grille-champs">
+          <C id="pays" label="Pays (codes)"><input id="pays" name="pays" defaultValue={joindre(org?.countries)} /></C>
+          <C id="budget_annuel" label="Budget annuel (USD)"><input id="budget_annuel" name="budget_annuel" type="number" defaultValue={org?.annual_budget_usd ?? ""} /></C>
+          <C id="montant_min" label="Montant minimum visé (USD)"><input id="montant_min" name="montant_min" type="number" defaultValue={org?.amount_min_usd ?? ""} /></C>
+          <C id="montant_max" label="Montant maximum visé (USD)"><input id="montant_max" name="montant_max" type="number" defaultValue={org?.amount_max_usd ?? ""} /></C>
+          <C id="stade" label="Stade (startups)">
+            <select id="stade" name="stade" defaultValue={org?.startup_stage ?? ""}>
+              <option value="">Non concerné</option>
+              <option value="idee">Idée</option>
+              <option value="prototype">Prototype</option>
+              <option value="premiers_revenus">Premiers revenus</option>
+              <option value="croissance">Croissance</option>
+            </select>
+          </C>
+          <C id="technologies" label="Technologies"><input id="technologies" name="technologies" defaultValue={joindre(org?.technologies)} placeholder="IA, fintech, edtech" /></C>
+        </div>
+
+        <h2 style={{ fontSize: 22, marginTop: 12 }}>Alerte du matin</h2>
+        <div className="grille-champs">
+          <C id="email_alerte" label="E-mail"><input id="email_alerte" name="email_alerte" type="email" defaultValue={org?.alert_email ?? ""} /></C>
+          <C id="whatsapp" label="WhatsApp"><input id="whatsapp" name="whatsapp" defaultValue={org?.whatsapp_number ?? ""} placeholder="+243…" /></C>
+        </div>
+        <button className="btn btn-foret" disabled={!estAdmin} style={{ alignSelf: "flex-start" }}>Enregistrer</button>
       </form>
 
-      <h2>Registre des informations légales</h2>
-      <p className="discret">
-        Aucun fichier n'est stocké : seulement les numéros et les dates. Libaku AI vous prévient
-        30 jours avant chaque expiration.
-      </p>
-      {(legal ?? []).map((l) => (
-        <div key={l.id} className="carte">
-          <strong>{TYPES_LEGAUX[l.doc_type] ?? l.doc_type}</strong> {l.label ? `- ${l.label}` : ""}
-          <div className="discret">
-            N° {l.number ?? "—"} {l.issuer ? `· ${l.issuer}` : ""}
-            {l.expires_at ? ` · expire le ${new Date(l.expires_at).toLocaleDateString("fr-FR")}` : ""}
-          </div>
+      <section id="registre" style={{ marginTop: 48 }}>
+        <h2 style={{ fontSize: 30 }}>Registre des documents légaux</h2>
+        <p className="discret" style={{ maxWidth: 640, fontSize: 15 }}>
+          Aucun fichier n'est stocké : seulement les numéros et les dates. Libaku AI vous prévient
+          30 jours avant chaque expiration.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
+          {(legal ?? []).length === 0 && <p className="discret">Aucune pièce enregistrée pour l'instant.</p>}
+          {(legal ?? []).map((l) => {
+            const j = joursAvant(l.expires_at);
+            const alerte = j !== null && j <= 30;
+            return (
+              <div key={l.id} className={alerte ? "piece manque" : "piece"} style={{ background: alerte ? undefined : "var(--blanc)", border: "1px solid var(--bord)" }}>
+                <span>
+                  <strong>{TYPES_LEGAUX[l.doc_type] ?? l.doc_type}</strong>{l.label ? ` — ${l.label}` : ""}
+                  <span className="discret" style={{ display: "block" }}>N° {l.number ?? "—"}{l.issuer ? ` · ${l.issuer}` : ""}</span>
+                </span>
+                <b>
+                  {l.expires_at
+                    ? j! < 0 ? "Expiré" : alerte ? `Expire dans ${j} jours` : `Valide jusqu'au ${new Date(l.expires_at).toLocaleDateString("fr-FR")}`
+                    : "Sans date d'expiration"}
+                </b>
+              </div>
+            );
+          })}
         </div>
-      ))}
-      {estAdmin && (
-        <form action={ajouterInfoLegale} className="carte">
-          <input type="hidden" name="organization_id" value={membre.organization_id} />
-          <label>Pièce</label>
-          <select name="doc_type" defaultValue="rccm">
-            {Object.entries(TYPES_LEGAUX).map(([v, n]) => (
-              <option key={v} value={v}>{n}</option>
-            ))}
-          </select>
-          <label>Intitulé (facultatif)</label>
-          <input name="label" />
-          <label>Numéro</label>
-          <input name="number" />
-          <label>Organisme</label>
-          <input name="issuer" />
-          <label>Date de délivrance</label>
-          <input name="issued_at" type="date" />
-          <label>Date d'expiration</label>
-          <input name="expires_at" type="date" />
-          <p />
-          <button className="bouton">Ajouter</button>
-        </form>
-      )}
-    </main>
+
+        {estAdmin && (
+          <form action={ajouterInfoLegale} className="carte" style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 18 }}>
+            <h3 style={{ fontSize: 20 }}>Ajouter une pièce</h3>
+            <input type="hidden" name="organization_id" value={membre.organization_id} />
+            <div className="grille-champs">
+              <C id="doc_type" label="Pièce">
+                <select id="doc_type" name="doc_type" defaultValue="rccm">
+                  {Object.entries(TYPES_LEGAUX).map(([v, n]) => (<option key={v} value={v}>{n}</option>))}
+                </select>
+              </C>
+              <C id="label" label="Intitulé (facultatif)"><input id="label" name="label" /></C>
+              <C id="number" label="Numéro"><input id="number" name="number" /></C>
+              <C id="issuer" label="Organisme"><input id="issuer" name="issuer" /></C>
+              <C id="issued_at" label="Date de délivrance"><input id="issued_at" name="issued_at" type="date" /></C>
+              <C id="expires_at" label="Date d'expiration"><input id="expires_at" name="expires_at" type="date" /></C>
+            </div>
+            <button className="btn btn-foret" style={{ alignSelf: "flex-start" }}>Ajouter</button>
+          </form>
+        )}
+      </section>
+    </CoquilleApp>
   );
 }

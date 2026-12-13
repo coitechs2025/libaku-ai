@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 // Toutes les pages sont rendues a la demande : le CDN Hostinger ignore l'en-tete
@@ -7,26 +6,25 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Libaku AI - Appels d'offres, subventions et innovation en RDC",
+  title: "Libaku AI — appels d'offres, subventions et innovation en RDC",
   description:
-    "Libaku AI detecte chaque jour les appels d'offres, subventions et appels a l'innovation qui correspondent a votre entreprise.",
+    "Libaku AI surveille les marchés publics, les subventions et les appels à l'innovation et vous signale chaque matin ceux qui correspondent à votre entreprise.",
 };
+
+export const viewport: Viewport = { themeColor: "#0a3b2c", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body>
-        <header className="entete">
-          <Link href="/" className="logo">Libaku AI</Link>
-          <nav className="discret">
-            <Link href="/tableau-de-bord">Tableau de bord</Link>
-          </nav>
-        </header>
-        {children}
-        <footer className="conteneur discret">
-          Libaku AI - un produit de CO ITECH SOLUTIONS
-        </footer>
-      </body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap"
+        />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

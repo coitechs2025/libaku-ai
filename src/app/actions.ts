@@ -102,7 +102,7 @@ export async function mettreAJourSuivi(formData: FormData) {
   if (champ === "feedback") maj.feedback = valeur;
   if (champ === "favori") maj.is_favorite = valeur === "true";
   if (Object.keys(maj).length) await supabase.from("matches").update(maj).eq("id", id);
-  revalidatePath("/tableau-de-bord");
+  revalidatePath("/", "layout");
 }
 
 // Bouton "Signaler une erreur" sur une annonce.
@@ -117,7 +117,7 @@ export async function signalerErreur(formData: FormData) {
     reported_by: user.id,
     reason: String(formData.get("reason") ?? "autre"),
   });
-  revalidatePath("/tableau-de-bord");
+  revalidatePath("/", "layout");
 }
 
 export async function deconnexion() {

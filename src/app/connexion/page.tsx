@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Logo } from "@/components/Logo";
 
 // Connexion sans mot de passe : l'utilisateur recoit un lien par email.
 export default function Connexion() {
@@ -27,31 +28,33 @@ export default function Connexion() {
   }
 
   return (
-    <main className="conteneur" style={{ maxWidth: 480 }}>
-      <h1>Connexion</h1>
-      {etat === "envoye" ? (
-        <div className="carte">
-          Un lien de connexion a été envoyé à <strong>{email}</strong>. Ouvrez votre boîte
-          mail et cliquez sur le lien.
-        </div>
-      ) : (
-        <form onSubmit={envoyer} className="carte">
-          <label htmlFor="email">Votre adresse email professionnelle</label>
-          <input
-            id="email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="nom@entreprise.cd"
-          />
-          <p className="discret">Pas de mot de passe : nous vous envoyons un lien sécurisé.</p>
-          <button className="bouton" disabled={etat === "envoi"}>
-            {etat === "envoi" ? "Envoi..." : "Recevoir le lien"}
-          </button>
-          {etat === "erreur" && <p className="erreur">{message}</p>}
-        </form>
-      )}
+    <main className="acces">
+      <div className="contenu"><Logo /></div>
+      <div className="acces-boite">
+        <h1>Connexion</h1>
+        <p className="intro">Pas de mot de passe : nous vous envoyons un lien sécurisé par e-mail.</p>
+        {etat === "envoye" ? (
+          <div className="carte">
+            <h2 style={{ fontSize: 24 }}>Vérifiez votre boîte mail</h2>
+            <p style={{ margin: "12px 0 0", color: "var(--texte-2)" }}>
+              Un lien de connexion a été envoyé à <strong>{email}</strong>. Cliquez dessus pour
+              ouvrir votre espace. Pensez à regarder dans les courriers indésirables.
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={envoyer} className="carte" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <div className="champ">
+              <label htmlFor="email">Adresse e-mail professionnelle</label>
+              <input id="email" type="email" required autoComplete="email" value={email}
+                onChange={(e) => setEmail(e.target.value)} placeholder="nom@entreprise.cd" />
+            </div>
+            <button className="btn btn-foret" disabled={etat === "envoi"}>
+              {etat === "envoi" ? "Envoi…" : "Recevoir le lien de connexion"}
+            </button>
+            {etat === "erreur" && <p className="erreur" style={{ margin: 0 }}>{message}</p>}
+          </form>
+        )}
+      </div>
     </main>
   );
 }
