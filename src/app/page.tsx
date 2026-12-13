@@ -13,7 +13,8 @@ export default function Accueil() {
               <a href="#familles">Opportunités</a>
               <a href="#fonctionnement">Fonctionnement</a>
               <a href="#pilote">Programme pilote</a>
-              <Link href="/connexion" className="btn btn-ambre">Se connecter</Link>
+              <Link href="/connexion" style={{ color: "var(--menthe)", textDecoration: "none" }}>Se connecter</Link>
+              <Link href="/inscription" className="btn btn-ambre">Créer un compte</Link>
             </div>
           </nav>
           <div className="hero-grille">
@@ -25,7 +26,7 @@ export default function Accueil() {
                 vous dit chaque matin lesquelles valent votre temps — et pourquoi.
               </p>
               <div className="appels">
-                <Link href="/connexion" className="btn btn-ambre">Rejoindre le pilote</Link>
+                <Link href="/inscription" className="btn btn-ambre">Créer mon compte</Link>
                 <a href="#fonctionnement" className="btn btn-contour">Voir comment ça marche</a>
               </div>
             </div>
@@ -112,7 +113,7 @@ export default function Accueil() {
                 <h2 style={{ fontSize: "clamp(32px, 4.5vw, 48px)" }}>Programme pilote : 20 places.</h2>
                 <p>Entreprises, ONG et startups de RDC, accompagnées par CO ITECH SOLUTIONS pendant tout le pilote.</p>
               </div>
-              <Link href="/connexion" className="btn btn-foret" style={{ minHeight: 56, padding: "0 32px", fontSize: 17 }}>Réserver ma place</Link>
+              <Link href="/inscription" className="btn btn-foret" style={{ minHeight: 56, padding: "0 32px", fontSize: 17 }}>Réserver ma place</Link>
             </div>
           </div>
         </section>

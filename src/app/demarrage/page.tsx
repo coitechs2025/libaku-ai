@@ -1,5 +1,6 @@
 import { creerEntreprise } from "../actions";
 import { Logo } from "@/components/Logo";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function Demarrage({
   searchParams,
@@ -7,6 +8,9 @@ export default async function Demarrage({
   searchParams: Promise<{ erreur?: string }>;
 }) {
   const { erreur } = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const meta = (user?.user_metadata ?? {}) as { org_name?: string; full_name?: string };
 
   return (
     <main className="acces">
@@ -20,8 +24,8 @@ export default async function Demarrage({
         {erreur && <p className="erreur" style={{ color: "#ffb4a8" }}>{erreur}</p>}
         <form action={creerEntreprise} className="carte" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div className="grille-champs">
-            <div className="champ"><label htmlFor="nom">Nom de l'organisation</label><input id="nom" name="nom" required /></div>
-            <div className="champ"><label htmlFor="nom_membre">Votre nom</label><input id="nom_membre" name="nom_membre" autoComplete="name" /></div>
+            <div className="champ"><label htmlFor="nom">Nom de l'organisation</label><input id="nom" name="nom" required defaultValue={meta.org_name ?? ""} /></div>
+            <div className="champ"><label htmlFor="nom_membre">Votre nom</label><input id="nom_membre" name="nom_membre" autoComplete="name" defaultValue={meta.full_name ?? ""} /></div>
           </div>
           <div className="champ">
             <label htmlFor="type">Type</label>
@@ -39,7 +43,7 @@ export default async function Demarrage({
             <div className="champ"><label htmlFor="pays">Pays d'intervention</label><input id="pays" name="pays" defaultValue="CD" /><small>Codes à 2 lettres : CD, CG, RW…</small></div>
             <div className="champ"><label htmlFor="whatsapp">WhatsApp</label><input id="whatsapp" name="whatsapp" placeholder="+243…" autoComplete="tel" /></div>
           </div>
-          <div className="champ"><label htmlFor="email_alerte">E-mail pour l'alerte du matin</label><input id="email_alerte" name="email_alerte" type="email" autoComplete="email" /></div>
+          <div className="champ"><label htmlFor="email_alerte">E-mail pour l'alerte du matin</label><input id="email_alerte" name="email_alerte" type="email" autoComplete="email" defaultValue={user?.email ?? ""} /></div>
           <button className="btn btn-foret" style={{ alignSelf: "flex-start" }}>Créer mon espace</button>
         </form>
       </div>

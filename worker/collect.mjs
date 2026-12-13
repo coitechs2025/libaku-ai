@@ -13,7 +13,7 @@ const CONNECTEURS = {
 
 const MAX = Number(process.env.COLLECT_MAX_ITEMS_PER_SOURCE ?? 25);
 
-export async function collecterTout() {
+export async function collecterTout({ jusqua = Infinity } = {}) {
   const { data: sources, error } = await db
     .from("sources")
     .select("id, name")
@@ -22,11 +22,12 @@ export async function collecterTout() {
 
   let total = 0;
   for (const source of sources) {
+    if (Date.now() > jusqua) break;
     const connecteur = CONNECTEURS[source.name];
     if (!connecteur) continue; // source pas encore branchee
 
     try {
-      const elements = await connecteur.collecter({ max: MAX });
+      const elements = await connecteur.collecter({ max: MAX, jusqua });
       let nouveaux = 0;
       for (const el of elements) {
         const { error: e } = await db.from("raw_items").upsert(

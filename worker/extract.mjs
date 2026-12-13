@@ -66,7 +66,7 @@ const enDate = (v) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
-export async function extraireLot() {
+export async function extraireLot({ jusqua = Infinity } = {}) {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY manquante");
 
   const { data: pages, error } = await db
@@ -79,6 +79,7 @@ export async function extraireLot() {
 
   let creees = 0;
   for (const page of pages) {
+    if (Date.now() > jusqua) break; // le reste sera traite au prochain passage
     try {
       const f = await appelerModele(page.content ?? "");
       if (f.est_opportunite && f.titre) {

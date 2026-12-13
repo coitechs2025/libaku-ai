@@ -5,7 +5,7 @@ import { htmlVersTexte, pause, telecharger } from "../lib/util.mjs";
 const BASE = "https://www.mediacongo.net";
 const LISTE = `${BASE}/appels.html`;
 
-export async function collecter({ max = 25 } = {}) {
+export async function collecter({ max = 25, jusqua = Infinity } = {}) {
   const html = await telecharger(LISTE);
   const liens = new Set();
   for (const m of html.matchAll(/href=["']([^"']*appel-[a-z-]*\d+_[^"']+\.html)["']/gi)) {
@@ -14,6 +14,7 @@ export async function collecter({ max = 25 } = {}) {
 
   const elements = [];
   for (const url of [...liens].slice(0, max)) {
+    if (Date.now() > jusqua) break; // budget de temps ecoule (appel par le web)
     try {
       const page = await telecharger(url);
       // L'annonce commence au titre <h1> (bloc .more_hemploi_left, verifie en dec. 2026) :

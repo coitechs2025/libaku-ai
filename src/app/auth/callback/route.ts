@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-// Le lien recu par email arrive ici : on ouvre la session puis on oriente l'utilisateur.
+// Les liens recus par e-mail (confirmation, lien magique, mot de passe oublie) arrivent ici :
+// on ouvre la session puis on oriente l'utilisateur.
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
+  const suite = searchParams.get("next");
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      if (suite && suite.startsWith("/") && !suite.startsWith("//")) {
+        return NextResponse.redirect(`${origin}${suite}`);
+      }
       const { count } = await supabase
         .from("members")
         .select("organization_id", { count: "exact", head: true });
