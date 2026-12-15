@@ -1,22 +1,48 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { IcoDoc, IcoGrille, IcoProfil, IcoSignet } from "./Icones";
-import { deconnexion } from "@/app/actions";
+import { choisirOrganisation, deconnexion } from "@/app/actions";
+import { organisationActive } from "@/lib/organisation";
 
 type Page = "opportunites" | "sauvegardes" | "profil";
 
-// Mise en page de l'espace connecte : menu lateral vert foret + contenu.
-export function CoquilleApp({ actif, children }: { actif: Page; children: React.ReactNode }) {
+// Mise en page de l'espace connecte : menu lateral vert foret, selecteur
+// d'organisation (jusqu'a 3 par compte) et contenu.
+export async function CoquilleApp({ actif, children }: { actif: Page; children: React.ReactNode }) {
+  const { active, liste } = await organisationActive();
   const cls = (p: Page) => (p === actif ? "actif" : undefined);
+  const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+
   return (
     <div className="app">
       <aside className="barre">
         <Logo href="/tableau-de-bord" />
+
+        {active && (
+          <details className="orgs">
+            <summary>
+              <span className="orgs-pastille">{initiales(active.nom)}</span>
+              <span className="orgs-nom">{active.nom}<small>{liste.length} organisation{liste.length > 1 ? "s" : ""} · changer</small></span>
+            </summary>
+            <div className="orgs-menu">
+              {liste.map((o) => (
+                <form key={o.organization_id} action={choisirOrganisation}>
+                  <input type="hidden" name="organization_id" value={o.organization_id} />
+                  <button className={o.organization_id === active.organization_id ? "on" : undefined}>
+                    <span className="orgs-pastille">{initiales(o.nom)}</span>{o.nom}
+                  </button>
+                </form>
+              ))}
+              {liste.length < 3 && <Link href="/demarrage" className="orgs-ajout">+ Ajouter une organisation</Link>}
+            </div>
+          </details>
+        )}
+
         <nav aria-label="Navigation principale">
           <Link href="/tableau-de-bord" className={cls("opportunites")}><IcoGrille />Opportunités</Link>
           <Link href="/tableau-de-bord?vue=sauvegardes" className={cls("sauvegardes")}><IcoSignet />Sauvegardées</Link>
           <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
-          <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'entreprise</Link>
+          <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
         </nav>
         <div className="encart">
           <strong>Alerte du matin</strong>

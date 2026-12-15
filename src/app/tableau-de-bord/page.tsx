@@ -5,6 +5,7 @@ import { mettreAJourSuivi } from "../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { IcoSignet } from "@/components/Icones";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
+import { organisationActive } from "@/lib/organisation";
 
 type Opportunite = {
   id: string;
@@ -38,18 +39,15 @@ const ONGLETS: [string, string][] = [
 export default async function TableauDeBord({
   searchParams,
 }: {
-  searchParams: Promise<{ famille?: string; vue?: string }>;
+  searchParams: Promise<{ famille?: string; vue?: string; bienvenue?: string; limite?: string }>;
 }) {
-  const { famille, vue } = await searchParams;
+  const { famille, vue, bienvenue, limite } = await searchParams;
   const sauvegardes = vue === "sauvegardes";
   const supabase = await createClient();
 
-  const { data: membre } = await supabase
-    .from("members")
-    .select("organization_id, organizations(name)")
-    .limit(1)
-    .maybeSingle();
-  if (!membre) redirect("/demarrage");
+  const { active } = await organisationActive();
+  if (!active) redirect("/demarrage");
+  const membre = { organization_id: active.organization_id };
 
   const { data, error } = await supabase
     .from("matches")
@@ -82,7 +80,7 @@ export default async function TableauDeBord({
     .filter((m) => !famille || m.opportunities!.family === famille)
     .slice(0, 60);
 
-  const nom = (membre.organizations as unknown as { name: string } | null)?.name ?? "Votre organisation";
+  const nom = active.nom;
   const aujourdhui = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kinshasa" });
   const lien = (f: string) => {
     const p = new URLSearchParams();
@@ -100,6 +98,14 @@ export default async function TableauDeBord({
           <h1>{sauvegardes ? "Vos opportunités sauvegardées" : "Vos opportunités"}</h1>
         </div>
       </header>
+
+      {bienvenue && (
+        <div className="carte" style={{ marginTop: 24, background: "var(--foret)", color: "var(--fond)", border: 0 }}>
+          <h2 style={{ fontSize: 24 }}>Profil créé. Bienvenue sur Libaku.</h2>
+          <p style={{ margin: "8px 0 0", color: "var(--menthe)" }}>Les opportunités notées pour {nom} apparaîtront ici après le prochain passage de la collecte (toutes les 2 heures).</p>
+        </div>
+      )}
+      {limite && <p className="puce" style={{ marginTop: 16 }}>Un compte peut gérer au maximum 3 organisations.</p>}
 
       {!sauvegardes && (
         <div className="chiffres">

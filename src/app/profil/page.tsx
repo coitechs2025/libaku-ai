@@ -2,12 +2,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, mettreAJourProfil } from "../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
+import { organisationActive } from "@/lib/organisation";
 
 const TYPES_LEGAUX: Record<string, string> = {
   rccm: "RCCM",
   id_nat: "Identification nationale (ID Nat)",
-  nif: "Numéro impôt (NIF)",
   cnss: "CNSS",
+  inpp: "INPP",
+  onem: "ONEM",
+  arsp: "ARSP (sous-traitance)",
   attestation_fiscale: "Attestation fiscale",
   agrement: "Agrément",
   licence: "Licence",
@@ -25,12 +28,9 @@ export default async function Profil({
   const { ok, erreur } = await searchParams;
   const supabase = await createClient();
 
-  const { data: membre } = await supabase
-    .from("members")
-    .select("organization_id, role")
-    .limit(1)
-    .maybeSingle();
-  if (!membre) redirect("/demarrage");
+  const { active } = await organisationActive();
+  if (!active) redirect("/demarrage");
+  const membre = { organization_id: active.organization_id, role: active.role };
 
   const { data: org } = await supabase
     .from("organizations")

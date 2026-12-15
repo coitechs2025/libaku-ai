@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { COOKIE_ORG } from "@/lib/organisation";
 
 function liste(valeur: FormDataEntryValue | null): string[] {
   return String(valeur ?? "")
@@ -124,4 +126,100 @@ export async function deconnexion() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+// Change l'organisation active (un compte peut en gerer jusqu'a 3).
+export async function choisirOrganisation(formData: FormData) {
+  const id = String(formData.get("organization_id") ?? "");
+  (await cookies()).set(COOKIE_ORG, id, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
+  redirect("/tableau-de-bord");
+}
+
+const PIECES_AUTORISEES = ["rccm", "id_nat", "cnss", "inpp", "onem", "arsp", "agrement", "licence", "certification", "autre"];
+
+export type ProfilComplet = {
+  nom: string;
+  nomMembre: string;
+  type: string;
+  statutJuridique: string;
+  anneeCreation: string;
+  effectif: string;
+  province: string;
+  ville: string;
+  siteWeb: string;
+  description: string;
+  secteurs: string[];
+  motsCles: string[];
+  pays: string[];
+  montantMin: string;
+  montantMax: string;
+  stade: string;
+  diriges_femmes: boolean;
+  fondateurs_moins_35: boolean;
+  pieces: { type: string; libelle?: string; numero: string; delivreLe?: string; expireLe?: string }[];
+  emailAlerte: string;
+  whatsapp: string;
+};
+
+// Parcours de creation : cree l'organisation, son profil et son registre legal en une fois.
+export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const nom = p.nom.trim();
+  if (nom.length < 2) return { erreur: "Le nom de l'organisation est obligatoire." };
+
+  const { data: orgId, error } = await supabase.rpc("create_organization", {
+    org_name: nom,
+    member_name: p.nomMembre.trim() || null,
+  });
+  if (error || !orgId) {
+    return { erreur: error?.message.includes("3") ? "Vous gérez déjà 3 organisations, le maximum par compte." : error?.message ?? "Création impossible." };
+  }
+
+  const n = (v: string) => { const x = Number(String(v).replace(/[\s,]/g, "")); return Number.isFinite(x) && x > 0 ? x : null; };
+  const nettoie = (a: string[]) => [...new Set(a.map((s) => s.trim()).filter(Boolean))].slice(0, 30);
+
+  const { error: e2 } = await supabase
+    .from("organizations")
+    .update({
+      org_type: p.type || null,
+      legal_status: p.statutJuridique.trim() || null,
+      created_year: n(p.anneeCreation),
+      employees_range: p.effectif || null,
+      province: p.province.trim() || null,
+      city: p.ville.trim() || null,
+      website: p.siteWeb.trim() || null,
+      description: p.description.trim().slice(0, 600) || null,
+      sectors: nettoie(p.secteurs),
+      keywords: nettoie(p.motsCles),
+      countries: p.pays.length ? nettoie(p.pays) : ["CD"],
+      amount_min_usd: n(p.montantMin),
+      amount_max_usd: n(p.montantMax),
+      startup_stage: p.type === "startup" && p.stade ? p.stade : null,
+      women_led: p.diriges_femmes,
+      founders_under_35: p.fondateurs_moins_35,
+      alert_email: p.emailAlerte.trim() || null,
+      whatsapp_number: p.whatsapp.trim() || null,
+      onboarding_completed_at: new Date().toISOString(),
+    })
+    .eq("id", orgId);
+  if (e2) return { erreur: e2.message };
+
+  const pieces = p.pieces
+    .filter((x) => PIECES_AUTORISEES.includes(x.type) && x.numero.trim())
+    .map((x) => ({
+      organization_id: orgId as string,
+      doc_type: x.type,
+      label: x.libelle?.trim() || null,
+      number: x.numero.trim().slice(0, 120),
+      issued_at: x.delivreLe || null,
+      expires_at: x.expireLe || null,
+    }));
+  if (pieces.length) {
+    const { error: e3 } = await supabase.from("legal_info").insert(pieces);
+    if (e3) return { erreur: e3.message };
+  }
+
+  (await cookies()).set(COOKIE_ORG, orgId as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/", "layout");
+  return {};
 }
