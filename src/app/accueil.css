@@ -280,3 +280,22 @@ html:has(.lk) { scroll-behavior: smooth; scroll-padding-top: 88px; background: #
   .lk-hero-droite .lk-globe-zone { width: 130%; top: 46%; opacity: .75; }
   .lk-connexion { padding: 24px 20px 20px; }
 }
+
+/* ---------- Tarifs ---------- */
+.lk-tarifs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: stretch; }
+.lk-tarif { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 30px 26px; border-radius: 22px; background: rgba(10, 24, 60, 0.55); border: 1px solid var(--lk-trait); }
+.lk-tarif.vedette { background: linear-gradient(170deg, rgba(47, 107, 255, 0.28), rgba(8, 20, 52, 0.8)); border-color: rgba(77, 134, 255, 0.6); box-shadow: 0 30px 60px -30px rgba(47, 107, 255, 0.7); }
+.lk-tarif-badge { position: absolute; top: -12px; left: 24px; padding: 4px 12px; border-radius: 999px; background: var(--lk-orange); color: #071a45; font-size: 12px; font-weight: 700; }
+.lk-tarif h2 { font-size: 24px; }
+.lk-tarif-accroche { margin: 0; font-size: 14.5px; min-height: 44px; }
+.lk-tarif-prix { margin: 4px 0; color: var(--lk-discret); }
+.lk-tarif-prix strong { font-family: var(--titre); font-size: 40px; color: var(--lk-blanc); letter-spacing: -0.03em; }
+.lk-tarif ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.lk-tarif li { position: relative; padding-left: 24px; font-size: 14.5px; line-height: 1.5; }
+.lk-tarif li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 10px; height: 6px; border-left: 2px solid var(--lk-cyan); border-bottom: 2px solid var(--lk-cyan); transform: rotate(-45deg); }
+.lk-tarifs-notes { margin: 40px 0 100px; display: grid; gap: 12px; max-width: 860px; font-size: 14.5px; line-height: 1.65; }
+.lk-tarifs-notes p { margin: 0; }
+.lk-tarifs-notes b { color: var(--lk-blanc); }
+.lk-tarifs-notes a { color: var(--lk-cyan); }
+@media (max-width: 1080px) { .lk-tarifs { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .lk-tarifs { grid-template-columns: 1fr; } .lk-tarif-accroche { min-height: 0; } }

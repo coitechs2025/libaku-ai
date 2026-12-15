@@ -497,3 +497,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 .refs-desc { display: block; margin-top: 4px; font-size: 11.5px; color: var(--texte-2); line-height: 1.45; }
 .refs-table td { vertical-align: top; }
 @media print { .btn-copier { display: none; } }
+
+/* ================= Abonnement ================= */
+.abonnement { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 16px 24px; align-items: center; }
+.abonnement > div { display: flex; flex-direction: column; gap: 2px; }
+.abonnement strong { font-family: var(--titre); font-size: 22px; color: var(--foret); }
+.abonnement small { font-size: 12.5px; color: var(--gris); }
+@media (max-width: 760px) { .abonnement { grid-template-columns: 1fr 1fr; } }

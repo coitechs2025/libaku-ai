@@ -5,6 +5,7 @@ import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerRefere
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { LogoOrganisation } from "@/components/LogoOrganisation";
 import { organisationActive } from "@/lib/organisation";
+import { debutDuMois, formule } from "@/lib/formules";
 
 const TYPES_LEGAUX: Record<string, string> = {
   rccm: "RCCM",
@@ -52,6 +53,12 @@ export default async function Profil({
     .order("expires_at", { ascending: true, nullsFirst: false });
 
   const estAdmin = membre.role === "admin";
+  const f = formule(org?.plan);
+  const [{ count: nbAnalyses }, { count: nbRedactions }] = await Promise.all([
+    supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "analyse").gte("created_at", debutDuMois()),
+    supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "redaction").gte("created_at", debutDuMois()),
+  ]);
+  const compteur = (n: number | null, q: number | null) => (q === null ? `${n ?? 0} (illimité)` : `${n ?? 0} / ${q}`);
 
   const C = (p: { id: string; label: string; children: React.ReactNode; aide?: string }) => (
     <div className="champ"><label htmlFor={p.id}>{p.label}</label>{p.children}{p.aide && <small>{p.aide}</small>}</div>
@@ -69,6 +76,17 @@ export default async function Profil({
       {ok && <p className="puce" style={{ marginTop: 16 }}>Enregistré.</p>}
       {erreur && <p className="erreur">{erreur}</p>}
       {!estAdmin && <p className="discret">Seul un administrateur peut modifier ce profil.</p>}
+
+      <section className="carte abonnement" id="abonnement" style={{ marginTop: 28 }}>
+        <div>
+          <span className="discret">Formule</span>
+          <strong>{f.nom}</strong>
+          {f.code === "pilote" && <small>Accès de la phase pilote, équivalent Pro.</small>}
+        </div>
+        <div><span className="discret">Analyses ce mois-ci</span><strong>{compteur(nbAnalyses, f.quotas.analyse)}</strong></div>
+        <div><span className="discret">Premiers jets ce mois-ci</span><strong>{compteur(nbRedactions, f.quotas.redaction)}</strong></div>
+        <Link href="/tarifs" className="btn btn-blanc">Voir les formules</Link>
+      </section>
 
       <form action={mettreAJourProfil} className="carte" style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
         <input type="hidden" name="id" value={org?.id} />

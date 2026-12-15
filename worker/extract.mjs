@@ -6,6 +6,9 @@ import { normaliser, sha256 } from "./lib/util.mjs";
 
 const MODELE = process.env.LLM_MODEL ?? "claude-haiku-5-5";
 const LOT = Number(process.env.EXTRACT_BATCH_SIZE ?? 20);
+// Garde-fou de depense IA : nombre maximal de pages lues par l'IA par jour (UTC).
+const MAX_PAR_JOUR = Number(process.env.EXTRACT_MAX_PER_DAY ?? 200);
+const PARALLELE = Number(process.env.EXTRACT_PARALLEL ?? 4);
 
 const CONSIGNE = `Tu es l'assistant d'extraction de Libaku AI. On te donne le texte d'une page web
 qui peut contenir un appel d'offres, une subvention ou un appel a l'innovation.
@@ -39,6 +42,8 @@ Reponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec ces cles :
 Le texte peut contenir des pieces jointes apres la mention [PIECE JOINTE] (DAO, termes de reference) :
 utilise-les, en particulier pour la date limite, les montants, les criteres et les documents requis.
 Le resume_fr et le titre_fr sont toujours en francais, quelle que soit la langue de la page.
+Une offre d'emploi salarie n'est pas une opportunite (sauf mission de consultance ou prestation de services).
+Une page de liste, d'actualite ou d'accueil sans appel precis n'est pas une opportunite.
 Regle absolue : si une information n'est pas ecrite dans la page, mets null ou [] ; n'invente rien.`;
 
 async function appelerModele(texte) {
@@ -73,81 +78,91 @@ const enDate = (v) => {
 export async function extraireLot({ jusqua = Infinity } = {}) {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY manquante");
 
+  const minuit = new Date(); minuit.setUTCHours(0, 0, 0, 0);
+  const { count: dejaLues } = await db.from("raw_items").select("id", { count: "exact", head: true }).gte("processed_at", minuit.toISOString());
+  const reste = Math.max(0, MAX_PAR_JOUR - (dejaLues ?? 0));
+  if (reste === 0) { console.log("Plafond quotidien d'extraction atteint"); return 0; }
+
   const { data: pages, error } = await db
     .from("raw_items")
     .select("id, source_id, url, content")
     .is("processed_at", null)
     .order("collected_at", { ascending: true })
-    .limit(LOT);
+    .limit(Math.min(LOT, reste));
   if (error) throw error;
 
   let creees = 0;
-  for (const page of pages) {
-    if (Date.now() > jusqua) break; // le reste sera traite au prochain passage
+  const file = [...pages];
+  const traiter = async (page) => {
     try {
-      const f = await appelerModele(page.content ?? "");
-      if (f.est_opportunite && f.titre) {
-        const deadline = enDate(f.date_limite);
-        const empreinte = sha256(
-          `${normaliser(f.organisme ?? "")}|${normaliser(f.titre)}|${deadline?.slice(0, 10) ?? ""}`
-        );
-        const famille = ["marche", "subvention", "innovation"].includes(f.famille)
-          ? f.famille
-          : "marche";
-        const fiche = {
-            source_id: page.source_id,
-            raw_item_id: page.id,
-            family: famille,
-            opp_type: f.type,
-            title: f.titre,
-            title_fr: f.titre_fr || null,
-            attachments_read: ((page.content ?? "").match(/\[PIECE JOINTE/g) ?? []).length,
-            issuer: f.organisme,
-            countries: f.pays ?? [],
-            sectors: f.secteurs ?? [],
-            amount_min: f.montant_min,
-            amount_max: f.montant_max,
-            currency: f.devise,
-            amount_usd: f.devise === "USD" ? f.montant_max ?? f.montant_min : null,
-            deadline,
-            published_at: enDate(f.date_publication),
-            required_documents: f.documents_requis ?? [],
-            eligible_org_types: f.organisations_eligibles ?? [],
-            cofinancing_pct: f.cofinancement_pct,
-            duration_months: f.duree_mois,
-            is_consortium: f.consortium,
-            is_dilutive: f.prise_de_participation,
-            startup_stages: f.stades_startup ?? [],
-            max_company_age_years: f.anciennete_max_ans,
-            max_founder_age: f.age_max_fondateurs,
-            original_language: f.langue_origine,
-            summary_fr: f.resume_fr,
-            url: page.url,
-            fingerprint: empreinte,
-            status: deadline && new Date(deadline) < new Date() ? "clos" : "ouvert",
-        };
-        // Meme annonce relue (ex. avec ses pieces jointes) : on met a jour la fiche existante.
-        const { data: existante } = await db.from("opportunities").select("id").eq("url", page.url).limit(1).maybeSingle();
-        const { error: e } = existante
-          ? await db.from("opportunities").update({ ...fiche, fingerprint: undefined }).eq("id", existante.id)
-          // Meme empreinte = meme annonce vue sur un autre site : on ne la duplique pas.
-          : await db.from("opportunities").upsert(fiche, { onConflict: "fingerprint", ignoreDuplicates: true });
-        if (e) throw e;
-        creees++;
-      }
-      await db
-        .from("raw_items")
-        .update({ processed_at: new Date().toISOString(), process_error: null })
-        .eq("id", page.id);
-    } catch (e) {
-      console.error(`Extraction echouee pour ${page.url} : ${e.message}`);
-      await db
-        .from("raw_items")
-        // Marquee comme traitee pour ne pas repayer l'IA en boucle ; l'erreur reste visible.
-        .update({ processed_at: new Date().toISOString(), process_error: String(e.message).slice(0, 500) })
-        .eq("id", page.id);
+    const f = await appelerModele(page.content ?? "");
+    if (f.est_opportunite && f.titre) {
+      const deadline = enDate(f.date_limite);
+      const empreinte = sha256(
+        `${normaliser(f.organisme ?? "")}|${normaliser(f.titre)}|${deadline?.slice(0, 10) ?? ""}`
+      );
+      const famille = ["marche", "subvention", "innovation"].includes(f.famille)
+        ? f.famille
+        : "marche";
+      const fiche = {
+          source_id: page.source_id,
+          raw_item_id: page.id,
+          family: famille,
+          opp_type: f.type,
+          title: f.titre,
+          title_fr: f.titre_fr || null,
+          attachments_read: ((page.content ?? "").match(/\[PIECE JOINTE/g) ?? []).length,
+          issuer: f.organisme,
+          countries: f.pays ?? [],
+          sectors: f.secteurs ?? [],
+          amount_min: f.montant_min,
+          amount_max: f.montant_max,
+          currency: f.devise,
+          amount_usd: f.devise === "USD" ? f.montant_max ?? f.montant_min : null,
+          deadline,
+          published_at: enDate(f.date_publication),
+          required_documents: f.documents_requis ?? [],
+          eligible_org_types: f.organisations_eligibles ?? [],
+          cofinancing_pct: f.cofinancement_pct,
+          duration_months: f.duree_mois,
+          is_consortium: f.consortium,
+          is_dilutive: f.prise_de_participation,
+          startup_stages: f.stades_startup ?? [],
+          max_company_age_years: f.anciennete_max_ans,
+          max_founder_age: f.age_max_fondateurs,
+          original_language: f.langue_origine,
+          summary_fr: f.resume_fr,
+          url: page.url,
+          fingerprint: empreinte,
+          status: deadline && new Date(deadline) < new Date() ? "clos" : "ouvert",
+      };
+      // Meme annonce relue (ex. avec ses pieces jointes) : on met a jour la fiche existante.
+      const { data: existante } = await db.from("opportunities").select("id").eq("url", page.url).limit(1).maybeSingle();
+      const { error: e } = existante
+        ? await db.from("opportunities").update({ ...fiche, fingerprint: undefined }).eq("id", existante.id)
+        // Meme empreinte = meme annonce vue sur un autre site : on ne la duplique pas.
+        : await db.from("opportunities").upsert(fiche, { onConflict: "fingerprint", ignoreDuplicates: true });
+      if (e) throw e;
+      creees++;
     }
+    await db
+      .from("raw_items")
+      .update({ processed_at: new Date().toISOString(), process_error: null })
+      .eq("id", page.id);
+  } catch (e) {
+    console.error(`Extraction echouee pour ${page.url} : ${e.message}`);
+    await db
+      .from("raw_items")
+      // Marquee comme traitee pour ne pas repayer l'IA en boucle ; l'erreur reste visible.
+      .update({ processed_at: new Date().toISOString(), process_error: String(e.message).slice(0, 500) })
+      .eq("id", page.id);
   }
+  };
+  // Une lecture IA prend 5 a 15 s : on n'en lance plus une fois le budget presque ecoule.
+  const travailleur = async () => {
+    while (file.length && Date.now() < jusqua - 15_000) await traiter(file.shift());
+  };
+  await Promise.all(Array.from({ length: PARALLELE }, travailleur));
   return creees;
 }
 

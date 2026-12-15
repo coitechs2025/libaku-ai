@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Logo } from "@/components/Logo";
+import { FORMULES } from "@/lib/formules";
+import "../accueil.css";
+
+export const metadata: Metadata = {
+  title: "Tarifs — LIBAKU AI",
+  description: "Formules LIBAKU AI : Découverte gratuite, Essentiel, Pro et Cabinet. Veille, analyses d'éligibilité et rédaction assistée par l'IA.",
+};
+
+const CONTACT = "direction@coitechs.com";
+const mailto = (sujet: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(sujet)}`;
+
+export default function Tarifs() {
+  const publiques = FORMULES.filter((f) => f.publique);
+  return (
+    <div className="lk">
+      <header className="lk-nav">
+        <div className="lk-nav-interieur">
+          <Logo />
+          <div className="lk-nav-actions">
+            <Link href="/connexion" className="lk-lien-connexion">Connexion</Link>
+            <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer</Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="lk-section" style={{ paddingTop: 150 }}>
+        <div className="lk-entete">
+          <p className="lk-surtitre">Tarifs</p>
+          <h1 style={{ fontSize: "clamp(34px, 4.4vw, 54px)", letterSpacing: "-0.03em" }}>Une formule pour chaque rythme de candidature.</h1>
+          <p>La veille reste gratuite. Vous payez pour ce qui vous fait gagner du temps : l'analyse d'éligibilité et la rédaction de vos réponses.</p>
+        </div>
+
+        <div className="lk-tarifs">
+          {publiques.map((f) => (
+            <article key={f.code} className={f.code === "pro" ? "lk-tarif vedette" : "lk-tarif"}>
+              {f.code === "pro" && <span className="lk-tarif-badge">Recommandée</span>}
+              <h2>{f.nom}</h2>
+              <p className="lk-tarif-accroche">{f.accroche}</p>
+              <p className="lk-tarif-prix">
+                {f.prixMensuelUsd === null ? <strong>Sur devis</strong> : f.prixMensuelUsd === 0 ? <strong>Gratuit</strong> : <><strong>{f.prixMensuelUsd} $</strong><span> / mois</span></>}
+              </p>
+              <ul>{f.inclus.map((x) => <li key={x}>{x}</li>)}</ul>
+              {f.code === "decouverte" ? (
+                <Link href="/inscription" className="lk-btn lk-btn-verre">Créer mon compte</Link>
+              ) : f.code === "cabinet" ? (
+                <a href={mailto("LIBAKU AI - formule Cabinet")} className="lk-btn lk-btn-verre">Nous contacter</a>
+              ) : (
+                <a href={mailto(`LIBAKU AI - activation de la formule ${f.nom}`)} className="lk-btn lk-btn-primaire">Demander l'activation</a>
+              )}
+            </article>
+          ))}
+        </div>
+
+        <div className="lk-tarifs-notes">
+          <p><b>Paiement</b> — Mobile Money (M-Pesa, Orange Money, Airtel Money) ou virement. Le paiement en ligne arrive bientôt ; en attendant, l'activation se fait sur demande par e-mail.</p>
+          <p><b>Quotas</b> — Les compteurs d'analyses et de premiers jets repartent à zéro le 1<sup>er</sup> de chaque mois. Un compte peut gérer jusqu'à 3 organisations.</p>
+          <p><b>Montage de dossier</b> — Besoin d'aller plus loin ? L'équipe de C&amp;O ITECH SOLUTIONS peut monter votre dossier avec vous. <a href={mailto("LIBAKU AI - accompagnement au montage de dossier")}>Écrivez-nous</a>.</p>
+        </div>
+      </main>
+
+      <footer className="lk-pied">
+        <div className="lk-pied-bas">
+          <p><b>LIBAKU AI — Un produit de C&amp;O ITECH SOLUTIONS</b></p>
+          <p><Link href="/confidentialite">Confidentialité</Link> · <Link href="/conditions">Conditions d'utilisation</Link></p>
+        </div>
+      </footer>
+    </div>
+  );
+}

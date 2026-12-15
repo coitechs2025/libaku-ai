@@ -41,12 +41,12 @@ async function chiffres(): Promise<Chiffres | null> {
     const sb = clientAdmin(url, cle, { auth: { persistSession: false } });
     const [o, s, p] = await Promise.all([
       sb.from("opportunities").select("id", { count: "exact", head: true }),
-      sb.from("sources").select("name, last_collected_at").eq("is_active", true),
+      sb.from("sources").select("name, health").eq("is_active", true),
       sb.from("opportunities").select("countries").limit(5000),
     ]);
     const lignes = (s.data ?? []).filter((x) => x.name !== "Ajout manuel");
     const noms = lignes.map((x) => x.name as string);
-    const collecte = lignes.filter((x) => x.last_collected_at).map((x) => x.name as string);
+    const collecte = lignes.filter((x) => x.health === "ok").map((x) => x.name as string);
     const pays = new Set((p.data ?? []).flatMap((r) => (r.countries as string[] | null) ?? []));
     return { opportunites: o.count ?? 0, catalogue: noms.length, collecte, pays: pays.size, noms };
   } catch {
@@ -68,6 +68,7 @@ const NAV = [
   { href: "#sources", t: "Sources" },
   { href: "#fonctionnalites", t: "Fonctionnalités" },
   { href: "#a-propos", t: "À propos" },
+  { href: "/tarifs", t: "Tarifs" },
 ];
 
 export default async function Accueil() {

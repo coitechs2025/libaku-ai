@@ -1,0 +1,19 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { debutDuMois, formule, LIBELLE_USAGE, type Usage } from "./formules";
+
+// Verifie le quota mensuel de la formule de l'organisation, avant un appel IA payant.
+export async function verifierQuota(admin: SupabaseClient, organisationId: string, usage: Usage): Promise<string | null> {
+  const { data: org } = await admin.from("organizations").select("plan").eq("id", organisationId).single();
+  const f = formule(org?.plan);
+  const limite = f.quotas[usage];
+  if (limite === null) return null;
+  if (limite === 0) return `Les ${LIBELLE_USAGE[usage]} ne sont pas incluses dans la formule ${f.nom}. Consultez les tarifs pour passer à une formule supérieure.`;
+  const { count } = await admin.from("usage_events").select("id", { count: "exact", head: true })
+    .eq("organization_id", organisationId).eq("kind", usage).gte("created_at", debutDuMois());
+  if ((count ?? 0) >= limite) return `Vous avez utilisé vos ${limite} ${LIBELLE_USAGE[usage]} du mois (formule ${f.nom}). Le compteur repart le 1er du mois, ou passez à une formule supérieure.`;
+  return null;
+}
+
+export async function enregistrerUsage(admin: SupabaseClient, organisationId: string, usage: Usage, userId: string) {
+  await admin.from("usage_events").insert({ organization_id: organisationId, kind: usage, user_id: userId });
+}

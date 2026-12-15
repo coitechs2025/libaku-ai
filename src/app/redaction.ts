@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { enregistrerUsage, verifierQuota } from "@/lib/quota";
 
 export type Brouillon = {
   objet: string;
@@ -71,6 +72,8 @@ export async function genererBrouillon(matchId: string): Promise<{ erreur?: stri
   const cleIA = process.env.ANTHROPIC_API_KEY;
   if (!cle || !cleIA) return { erreur: "Le service de rédaction n'est pas configuré." };
   const admin = clientAdmin(url, cle, { auth: { persistSession: false } });
+  const refus = await verifierQuota(admin, m.organization_id, "redaction");
+  if (refus) return { erreur: refus };
 
   const opp = m.opportunities as unknown as Record<string, unknown> & { raw_item_id: string | null };
   let texteAnnonce = "";
@@ -118,6 +121,7 @@ export async function genererBrouillon(matchId: string): Promise<{ erreur?: stri
   });
   if (error) return { erreur: error.message };
 
+  await enregistrerUsage(admin, m.organization_id, "redaction", user.id);
   revalidatePath(`/opportunite/${matchId}/redaction`);
   return {};
 }

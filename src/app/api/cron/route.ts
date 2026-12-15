@@ -41,9 +41,9 @@ export async function GET(request: Request) {
     const { extraireLot } = await import("../../../../worker/extract.mjs");
     const { scorerTout } = await import("../../../../worker/score.mjs");
 
-    bilan.pages = await collecterTout({ jusqua: debut + 45_000 });
+    bilan.pages = await collecterTout({ jusqua: debut + 50_000 });
     bilan.opportunites = process.env.ANTHROPIC_API_KEY
-      ? await extraireLot({ jusqua: debut + 95_000 })
+      ? await extraireLot({ jusqua: debut + 108_000 })
       : "extraction en attente de la cle IA";
     bilan.correspondances = await scorerTout();
   } catch (e) {
