@@ -9,18 +9,33 @@ const PIECES_LEGALES = {
   id_nat: ["id nat", "identification nationale"],
   nif: ["nif", "numero impot", "numero d impot"],
   cnss: ["cnss"],
+  inpp: ["inpp"],
+  onem: ["onem"],
+  arsp: ["arsp", "sous-traitance", "sous traitance"],
   attestation_fiscale: ["attestation fiscale", "quitus fiscal"],
 };
 
-function scorer(org, opp, piecesValides) {
+// Mots trop courants pour signaler une experience similaire
+const VIDES = new Set(("dans pour avec des les une sur par aux est sont ete leur plus mise oeuvre projet projets "
+  + "programme appel offres offre service services travaux fourniture realisation kinshasa congo republique democratique "
+  + "province ville cadre mission missions entre ainsi").split(" "));
+const motsUtiles = (t) => new Set(normaliser(t).split(/[^a-z0-9]+/).filter((m) => m.length > 4 && !VIDES.has(m)));
+
+function scorer(org, opp, piecesValides, references = []) {
   const raisons = [];
   const texte = normaliser(`${opp.title} ${opp.summary_fr ?? ""} ${(opp.sectors ?? []).join(" ")}`);
 
-  // 1. Mots-cles et secteurs (jusqu'a 45 points)
+  // 1. Pertinence (jusqu'a 45 points) : mots-cles et secteurs (30) + references similaires (15)
   const termes = [...(org.keywords ?? []), ...(org.sectors ?? [])].map(normaliser).filter(Boolean);
   const trouves = [...new Set(termes.filter((t) => texte.includes(t)))];
-  const pertinence = Math.min(45, trouves.length * 15);
   if (trouves.length) raisons.push(`correspond à « ${trouves.slice(0, 3).join(", ")} »`);
+  const motsOpp = motsUtiles(`${opp.title} ${opp.summary_fr ?? ""}`);
+  const similaires = references.filter((r) => {
+    const communs = [...motsUtiles(`${r.title} ${r.description ?? ""} ${(r.sectors ?? []).join(" ")}`)].filter((m) => motsOpp.has(m));
+    return communs.length >= 2;
+  });
+  if (similaires.length) raisons.push(`${similaires.length} référence${similaires.length > 1 ? "s" : ""} similaire${similaires.length > 1 ? "s" : ""} (« ${similaires[0].title.slice(0, 60)} »)`);
+  const pertinence = Math.min(30, trouves.length * 10) + Math.min(15, similaires.length * 8);
 
   // 2. Eligibilite (jusqu'a 35 points ; 40 % du poids pour les subventions et l'innovation)
   let eligibilite = 0;
@@ -82,6 +97,13 @@ export async function scorerTout() {
     .eq("status", "ouvert");
   if (e2) throw e2;
 
+  const { data: refs } = await db.from("org_experiences").select("organization_id, title, description, sectors");
+  const refsParOrg = new Map();
+  for (const r of refs ?? []) {
+    if (!refsParOrg.has(r.organization_id)) refsParOrg.set(r.organization_id, []);
+    refsParOrg.get(r.organization_id).push(r);
+  }
+
   let n = 0;
   for (const org of orgs) {
     const { data: legal } = await db
@@ -95,7 +117,7 @@ export async function scorerTout() {
     );
 
     const lignes = opps.map((opp) => {
-      const r = scorer(org, opp, valides);
+      const r = scorer(org, opp, valides, refsParOrg.get(org.id) ?? []);
       return {
         organization_id: org.id,
         opportunity_id: opp.id,

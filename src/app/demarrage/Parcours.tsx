@@ -123,10 +123,15 @@ const PIECES = [
 
 const ETAPES = [
   { n: "01", t: "Identité", s: "Qui vous êtes" },
-  { n: "02", t: "Activité", s: "Ce que vous cherchez" },
-  { n: "03", t: "Conformité", s: "Vos pièces légales" },
-  { n: "04", t: "Alertes", s: "Où vous prévenir" },
+  { n: "02", t: "Activité", s: "Ce que vous savez faire" },
+  { n: "03", t: "Références", s: "Ce que vous avez réalisé" },
+  { n: "04", t: "Conformité", s: "Vos pièces légales" },
+  { n: "05", t: "Alertes", s: "Où vous prévenir" },
 ];
+const DERNIERE = ETAPES.length - 1;
+
+type Reference = { titre: string; client: string; bailleur: string; fin: string; montant: string; role: string; description: string };
+const REF_VIDE: Reference = { titre: "", client: "", bailleur: "", fin: "", montant: "", role: "titulaire", description: "" };
 
 type Piece = { actif: boolean; numero: string; delivreLe: string; expireLe: string; libelle: string };
 
@@ -163,6 +168,13 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
   const [stade, setStade] = useState("");
   const [femmes, setFemmes] = useState(false);
   const [jeunes, setJeunes] = useState(false);
+  // References
+  const [refs, setRefs] = useState<Reference[]>([]);
+  const [brouillon, setBrouillon] = useState<Reference>(REF_VIDE);
+  const ajouterRef = () => {
+    if (!brouillon.titre.trim()) { setErreur("Indiquez au moins l'intitulé de la référence."); return; }
+    setErreur(""); setRefs([...refs, brouillon]); setBrouillon(REF_VIDE);
+  };
   // Conformite
   const [pieces, setPieces] = useState<Record<string, Piece>>(
     Object.fromEntries(PIECES.map((p) => [p.type, { actif: p.type === "rccm" || p.type === "id_nat", numero: "", delivreLe: "", expireLe: "", libelle: "" }]))
@@ -194,13 +206,14 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
     !nom.trim() ? "le nom de l'organisation" : !type ? "le type d'organisation" : "",
     secteurs.length === 0 ? "au moins un secteur" : motsCles.length < 3 ? "au moins 3 mots-clés" : "",
     "",
+    "",
     !email.trim() && !whatsapp.trim() ? "un e-mail ou un numéro WhatsApp" : "",
   ][etape];
 
   const suivant = () => {
     if (manque) { setErreur(`Il manque ${manque}.`); return; }
     setErreur("");
-    if (etape < 3) { setEtape(etape + 1); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (etape < DERNIERE) { setEtape(etape + 1); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const profil: ProfilComplet = {
       nom, nomMembre, type, statutJuridique: statut, anneeCreation: annee, effectif, province, ville, siteWeb: site,
       description, secteurs, motsCles, pays, montantMin, montantMax, stade,
@@ -210,6 +223,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
         delivreLe: pieces[p.type].delivreLe, expireLe: pieces[p.type].expireLe,
       })),
       emailAlerte: email, whatsapp,
+      references: (brouillon.titre.trim() ? [...refs, brouillon] : refs).map((r) => ({ ...r })),
     };
     demarrer(async () => {
       const r = await creerEntrepriseComplete(profil);
@@ -274,6 +288,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
           )}
           <dl className="pc-fiche-grille">
             <div><dt>Mots-clés</dt><dd>{motsCles.length}</dd></div>
+            <div><dt>Références</dt><dd>{refs.length}</dd></div>
             <div><dt>Pièces</dt><dd>{piecesRenseignees.length}</dd></div>
             <div><dt>Pays</dt><dd>{pays.length}</dd></div>
           </dl>
@@ -287,7 +302,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
         </div>
 
         <div className="pc-contenu">
-          <p className="pc-etape">Étape {etape + 1} sur 4</p>
+          <p className="pc-etape">Étape {etape + 1} sur {ETAPES.length}</p>
 
           {etape === 0 && (
             <section>
@@ -468,6 +483,55 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
 
           {etape === 2 && (
             <section>
+              <h1 className="pc-titre">Vos <em>références</em>, votre meilleur argument.</h1>
+              <p className="pc-intro">Les bailleurs exigent presque toujours des expériences similaires. Ajoutez vos principales missions : Libaku les compare à chaque annonce pour affiner le score et l'analyse d'éligibilité. Étape facultative, complétable plus tard.</p>
+
+              {refs.length > 0 && (
+                <div className="pc-pieces" style={{ marginBottom: 24 }}>
+                  {refs.map((r, i) => (
+                    <div key={i} className="pc-piece on" style={{ padding: "14px 18px", display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+                      <span><b>{r.titre}</b><small style={{ display: "block", color: "var(--gris)", fontSize: 13 }}>{[r.client, r.bailleur, r.fin, r.montant && `${Number(r.montant).toLocaleString("fr-FR")} USD`].filter(Boolean).join(" · ")}</small></span>
+                      <button type="button" className="pc-retour" style={{ minHeight: 40 }} onClick={() => setRefs(refs.filter((_, j) => j !== i))}>Retirer</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pc-piece on" style={{ padding: "18px 18px 0" }}>
+                <div className="pc-bloc">
+                  <label className="pc-label" htmlFor="r-titre">Intitulé de la mission ou du marché</label>
+                  <input id="r-titre" value={brouillon.titre} onChange={(e) => setBrouillon({ ...brouillon, titre: e.target.value })} placeholder="Ex. Évaluation finale d'un programme de santé maternelle" />
+                </div>
+                <div className="pc-colonnes">
+                  <div className="pc-bloc"><label className="pc-label" htmlFor="r-client">Client</label>
+                    <input id="r-client" value={brouillon.client} onChange={(e) => setBrouillon({ ...brouillon, client: e.target.value })} placeholder="Ex. Ministère, ONG, entreprise" /></div>
+                  <div className="pc-bloc"><label className="pc-label" htmlFor="r-bailleur">Bailleur <span className="pc-option">facultatif</span></label>
+                    <input id="r-bailleur" value={brouillon.bailleur} onChange={(e) => setBrouillon({ ...brouillon, bailleur: e.target.value })} placeholder="Ex. Banque mondiale, USAID, UE" /></div>
+                  <div className="pc-bloc"><label className="pc-label" htmlFor="r-fin">Année</label>
+                    <input id="r-fin" inputMode="numeric" maxLength={4} value={brouillon.fin} onChange={(e) => setBrouillon({ ...brouillon, fin: e.target.value.replace(/\D/g, "") })} placeholder="2025" /></div>
+                  <div className="pc-bloc"><label className="pc-label" htmlFor="r-montant">Montant (USD) <span className="pc-option">facultatif</span></label>
+                    <input id="r-montant" inputMode="numeric" value={brouillon.montant} onChange={(e) => setBrouillon({ ...brouillon, montant: e.target.value.replace(/[^\d]/g, "") })} placeholder="45 000" /></div>
+                </div>
+                <fieldset className="pc-bloc">
+                  <legend className="pc-label">Votre rôle</legend>
+                  <div className="pc-puces">
+                    {[["titulaire", "Titulaire"], ["consortium", "En consortium"], ["sous_traitant", "Sous-traitant"]].map(([v, t]) => (
+                      <button type="button" key={v} className={brouillon.role === v ? "pc-puce on" : "pc-puce"} aria-pressed={brouillon.role === v} onClick={() => setBrouillon({ ...brouillon, role: v })}>{t}</button>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="pc-bloc">
+                  <label className="pc-label" htmlFor="r-desc">Résultats obtenus <span className="pc-option">facultatif</span></label>
+                  <textarea id="r-desc" rows={2} maxLength={800} value={brouillon.description} onChange={(e) => setBrouillon({ ...brouillon, description: e.target.value })} placeholder="Livrables, chiffres clés, zone couverte" />
+                </div>
+                <div className="pc-bloc"><button type="button" className="pc-suivant" style={{ alignSelf: "flex-start", minHeight: 44 }} onClick={ajouterRef}>+ Ajouter cette référence</button></div>
+              </div>
+              <p className="pc-note">{refs.length} référence{refs.length > 1 ? "s" : ""} ajoutée{refs.length > 1 ? "s" : ""}. Vous pourrez en ajouter d'autres depuis votre profil.</p>
+            </section>
+          )}
+
+          {etape === 3 && (
+            <section>
               <h1 className="pc-titre">Votre <em>conformité</em>, sans un seul fichier.</h1>
               <p className="pc-intro">Libaku ne stocke aucun document. Indiquez seulement les numéros et les dates : nous vous prévenons quand un dossier exige une pièce manquante ou bientôt expirée.</p>
 
@@ -507,7 +571,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
             </section>
           )}
 
-          {etape === 3 && (
+          {etape === 4 && (
             <section>
               <h1 className="pc-titre">Chaque matin, <em>les bonnes</em> opportunités.</h1>
               <p className="pc-intro">Nous vous envoyons uniquement les annonces dont le score est élevé, avant 7 h.</p>
@@ -530,6 +594,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
                   <div><dt>Siège</dt><dd>{[ville, province].filter(Boolean).join(", ") || "—"}</dd></div>
                   <div><dt>Secteurs</dt><dd>{secteurs.join(", ") || "—"}</dd></div>
                   <div><dt>Mots-clés</dt><dd>{motsCles.join(", ") || "—"}</dd></div>
+                  <div><dt>Références</dt><dd>{refs.length || "Aucune pour l'instant"}</dd></div>
                   <div><dt>Pièces légales</dt><dd>{piecesRenseignees.map((p) => p.nom).join(", ") || "Aucune pour l'instant"}</dd></div>
                 </dl>
               </div>
@@ -542,7 +607,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
         <div className="pc-barre">
           <button type="button" className="pc-retour" onClick={() => { setErreur(""); setEtape(Math.max(0, etape - 1)); }} disabled={etape === 0 || envoi}>Retour</button>
           <button type="button" className="pc-suivant" onClick={suivant} disabled={envoi}>
-            {envoi ? "Création…" : etape < 3 ? "Continuer" : "Créer le profil"}
+            {envoi ? "Création…" : etape < DERNIERE ? "Continuer" : "Créer le profil"}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         </div>

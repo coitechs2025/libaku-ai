@@ -163,6 +163,7 @@ export type ProfilComplet = {
   pieces: { type: string; libelle?: string; numero: string; delivreLe?: string; expireLe?: string }[];
   emailAlerte: string;
   whatsapp: string;
+  references?: { titre: string; client: string; bailleur: string; fin: string; montant: string; role: string; description: string }[];
 };
 
 // Parcours de creation : cree l'organisation, son profil et son registre legal en une fois.
@@ -223,7 +224,54 @@ export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreu
     if (e3) return { erreur: e3.message };
   }
 
+  const refs = (p.references ?? [])
+    .filter((r) => r.titre.trim())
+    .slice(0, 30)
+    .map((r) => ({
+      organization_id: orgId as string,
+      title: r.titre.trim().slice(0, 200),
+      client: r.client.trim() || null,
+      funder: r.bailleur.trim() || null,
+      year_end: n(r.fin),
+      amount_usd: n(r.montant),
+      role: ["titulaire", "consortium", "sous_traitant"].includes(r.role) ? r.role : null,
+      description: r.description.trim().slice(0, 800) || null,
+    }));
+  if (refs.length) {
+    const { error: e4 } = await supabase.from("org_experiences").insert(refs);
+    if (e4) return { erreur: e4.message };
+  }
+
   (await cookies()).set(COOKIE_ORG, orgId as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/", "layout");
   return { orgId: orgId as string };
+}
+
+// References (missions deja realisees) : servent au score et a l'analyse d'eligibilite.
+export async function ajouterReference(formData: FormData) {
+  const supabase = await createClient();
+  const n = (v: FormDataEntryValue | null) => { const x = Number(String(v ?? "").replace(/[\s,]/g, "")); return Number.isFinite(x) && x > 0 ? x : null; };
+  const role = String(formData.get("role") ?? "");
+  const { error } = await supabase.from("org_experiences").insert({
+    organization_id: String(formData.get("organization_id")),
+    title: String(formData.get("titre") ?? "").trim().slice(0, 200),
+    client: String(formData.get("client") ?? "").trim() || null,
+    funder: String(formData.get("bailleur") ?? "").trim() || null,
+    country: String(formData.get("pays") ?? "").trim() || "CD",
+    year_start: n(formData.get("debut")),
+    year_end: n(formData.get("fin")),
+    amount_usd: n(formData.get("montant")),
+    role: ["titulaire", "consortium", "sous_traitant"].includes(role) ? role : null,
+    description: String(formData.get("description") ?? "").trim().slice(0, 800) || null,
+  });
+  if (error) redirect(`/profil?erreur=${encodeURIComponent(error.message)}#references`);
+  revalidatePath("/profil");
+  redirect("/profil?ok=1#references");
+}
+
+export async function supprimerReference(formData: FormData) {
+  const supabase = await createClient();
+  await supabase.from("org_experiences").delete().eq("id", String(formData.get("id")));
+  revalidatePath("/profil");
+  redirect("/profil#references");
 }

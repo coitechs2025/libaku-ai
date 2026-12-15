@@ -5,6 +5,9 @@ import { mettreAJourSuivi, signalerErreur } from "../../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { IcoExterne, IcoRetour, IcoSignet } from "@/components/Icones";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
+import { AnalyseEligibilite } from "@/components/AnalyseEligibilite";
+import { BoutonAnalyse } from "@/components/BoutonAnalyse";
+import type { Analyse } from "../../analyse";
 
 type Fiche = {
   id: string;
@@ -64,6 +67,12 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const f = data as unknown as Fiche | null;
   if (!f || !f.opportunities) notFound();
   const o = f.opportunities;
+  const { data: ana } = await supabase
+    .from("match_analyses")
+    .select("analysis, created_at")
+    .eq("match_id", f.id)
+    .maybeSingle();
+  const analyse = (ana?.analysis ?? null) as Analyse | null;
 
   const jours = joursRestants(o.deadline);
   const somme = montant(o.amount_min, o.amount_max, o.currency);
@@ -104,6 +113,24 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
               <p style={{ margin: "12px 0 0", fontSize: 16, lineHeight: 1.7, color: "var(--texte-2)" }}>{o.summary_fr}</p>
             </section>
           )}
+
+          <section className="carte" id="analyse">
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div>
+                <h2 style={{ fontSize: 20 }}>Analyse préliminaire d'éligibilité</h2>
+                <p className="discret" style={{ margin: "6px 0 0" }}>
+                  {analyse
+                    ? `Réalisée le ${new Date(ana!.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} à partir de votre profil, vos références et votre registre légal.`
+                    : "L'IA compare l'annonce à votre profil, vos références et votre registre légal, critère par critère."}
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                {analyse && <Link href={`/opportunite/${f.id}/rapport`} className="btn btn-foret">Voir le rapport</Link>}
+                <BoutonAnalyse matchId={f.id} relance={!!analyse} />
+              </div>
+            </div>
+            {analyse && <div style={{ marginTop: 20 }}><AnalyseEligibilite a={analyse} /></div>}
+          </section>
 
           <section className="carte">
             <h2 style={{ fontSize: 20 }}>L'essentiel</h2>

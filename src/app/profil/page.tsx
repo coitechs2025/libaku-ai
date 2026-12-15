@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ajouterInfoLegale, mettreAJourProfil } from "../actions";
+import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerReference } from "../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { LogoOrganisation } from "@/components/LogoOrganisation";
 import { organisationActive } from "@/lib/organisation";
@@ -38,6 +38,12 @@ export default async function Profil({
     .select("*")
     .eq("id", membre.organization_id)
     .single();
+  const { data: references } = await supabase
+    .from("org_experiences")
+    .select("*")
+    .eq("organization_id", membre.organization_id)
+    .order("year_end", { ascending: false, nullsFirst: false });
+  const ROLES: Record<string, string> = { titulaire: "Titulaire", consortium: "En consortium", sous_traitant: "Sous-traitant" };
   const { data: legal } = await supabase
     .from("legal_info")
     .select("*")
@@ -116,6 +122,58 @@ export default async function Profil({
         </div>
         <button className="btn btn-foret" disabled={!estAdmin} style={{ alignSelf: "flex-start" }}>Enregistrer</button>
       </form>
+
+      <section id="references" style={{ marginTop: 48 }}>
+        <h2 style={{ fontSize: 30 }}>Références et expériences réalisées</h2>
+        <p className="discret" style={{ maxWidth: 680, fontSize: 15 }}>
+          Vos missions et marchés déjà exécutés. Libaku les compare à chaque annonce : une référence
+          similaire augmente le score et renforce l'analyse d'éligibilité (expérience exigée par la plupart des appels).
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
+          {(references ?? []).length === 0 && <p className="discret">Aucune référence enregistrée pour l'instant.</p>}
+          {(references ?? []).map((r) => (
+            <div key={r.id} className="reference">
+              <div style={{ minWidth: 0 }}>
+                <b>{r.title}</b>
+                <span className="discret" style={{ display: "block", fontSize: 14 }}>
+                  {[r.client, r.funder && `financement ${r.funder}`, r.country, [r.year_start, r.year_end].filter(Boolean).join("–"), r.amount_usd && `${Number(r.amount_usd).toLocaleString("fr-FR")} USD`, r.role && ROLES[r.role]].filter(Boolean).join(" · ")}
+                </span>
+                {r.description && <p style={{ margin: "6px 0 0", fontSize: 14, color: "var(--texte-2)" }}>{r.description}</p>}
+              </div>
+              {estAdmin && (
+                <form action={supprimerReference}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <button className="btn btn-blanc" style={{ minHeight: 40, fontSize: 13 }}>Retirer</button>
+                </form>
+              )}
+            </div>
+          ))}
+        </div>
+        {estAdmin && (
+          <form action={ajouterReference} className="carte" style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 18 }}>
+            <h3 style={{ fontSize: 20 }}>Ajouter une référence</h3>
+            <input type="hidden" name="organization_id" value={membre.organization_id} />
+            <C id="ref-titre" label="Intitulé de la mission ou du marché"><input id="ref-titre" name="titre" required maxLength={200} placeholder="Ex. Mise en place d'un système de suivi-évaluation" /></C>
+            <div className="grille-champs">
+              <C id="ref-client" label="Client / maître d'ouvrage"><input id="ref-client" name="client" placeholder="Ex. Ministère de la Santé" /></C>
+              <C id="ref-bailleur" label="Bailleur de fonds"><input id="ref-bailleur" name="bailleur" placeholder="Ex. Banque mondiale, UNICEF" /></C>
+              <C id="ref-pays" label="Pays"><input id="ref-pays" name="pays" defaultValue="CD" /></C>
+              <C id="ref-role" label="Rôle">
+                <select id="ref-role" name="role" defaultValue="titulaire">
+                  <option value="titulaire">Titulaire</option>
+                  <option value="consortium">En consortium</option>
+                  <option value="sous_traitant">Sous-traitant</option>
+                </select>
+              </C>
+              <C id="ref-debut" label="Année de début"><input id="ref-debut" name="debut" inputMode="numeric" maxLength={4} /></C>
+              <C id="ref-fin" label="Année de fin"><input id="ref-fin" name="fin" inputMode="numeric" maxLength={4} /></C>
+              <C id="ref-montant" label="Montant (USD)"><input id="ref-montant" name="montant" inputMode="numeric" /></C>
+            </div>
+            <C id="ref-desc" label="Description et résultats"><textarea id="ref-desc" name="description" rows={3} maxLength={800} placeholder="Ce qui a été livré, chiffres clés, résultats obtenus" /></C>
+            <button className="btn btn-foret" style={{ alignSelf: "flex-start" }}>Ajouter la référence</button>
+          </form>
+        )}
+      </section>
 
       <section id="registre" style={{ marginTop: 48 }}>
         <h2 style={{ fontSize: 30 }}>Registre des documents légaux</h2>
