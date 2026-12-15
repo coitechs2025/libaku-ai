@@ -93,7 +93,7 @@ export default async function Profil({
           <C id="ville" label="Ville"><input id="ville" name="ville" defaultValue={org?.city ?? ""} /></C>
           <C id="site_web" label="Site web"><input id="site_web" name="site_web" defaultValue={org?.website ?? ""} /></C>
         </div>
-        <C id="description" label="Présentation"><textarea id="description" name="description" rows={3} maxLength={600} defaultValue={org?.description ?? ""} /></C>
+        <C id="description" label="Présentation"><textarea id="description" name="description" rows={6} maxLength={1500} defaultValue={org?.description ?? ""} /></C>
 
         <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
         <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>

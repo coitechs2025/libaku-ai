@@ -369,7 +369,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
 
               <div className="pc-bloc">
                 <label className="pc-label" htmlFor="desc">Présentation en quelques lignes <span className="pc-option">facultatif</span></label>
-                <textarea id="desc" rows={3} maxLength={600} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Nos références, nos domaines forts, nos zones d'intervention…" />
+                <textarea id="desc" rows={5} maxLength={1500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Nos références, nos domaines forts, nos zones d'intervention…" />
               </div>
 
               <fieldset className="pc-bloc">
