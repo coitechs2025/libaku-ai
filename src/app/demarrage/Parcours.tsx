@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { creerEntrepriseComplete, type ProfilComplet } from "../actions";
-import { Marque } from "@/components/Logo";
+import { LogoImage } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 import { GROUPES_SECTEURS, SECTEURS } from "@/lib/secteurs";
 
@@ -186,7 +186,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
       <aside className="pc-gauche">
         <SceneAnimee className="scene" intensite={0.6} />
         <div className="pc-gauche-haut">
-          <div className="pc-marque"><Marque taille={30} /><span>Libaku<em> AI</em></span></div>
+          <div className="pc-marque"><LogoImage hauteur={38} /></div>
           <p className="pc-sur">{dejaInscrit > 0 ? `Organisation n° ${dejaInscrit + 1} sur 3` : "Profil d'organisation"}</p>
           <ol className="pc-rail">
             {ETAPES.map((e, i) => (

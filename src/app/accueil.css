@@ -237,3 +237,8 @@ html:has(.lk) { scroll-behavior: smooth; scroll-padding-top: 88px; background: #
 .lk-legal p, .lk-legal li { font-size: 16px; line-height: 1.7; }
 .lk-legal a { color: var(--lk-cyan); }
 .lk-legal-maj { color: var(--lk-discret); font-size: 14px !important; }
+
+/* Logo officiel (image) */
+.lk-hero-marque img { max-width: min(100%, 360px); height: auto !important; }
+.lk .logo img { max-width: 46vw; height: auto !important; max-height: 40px; }
+@media (max-width: 640px) { .lk .logo img { max-height: 34px; } .lk-hero-marque img { max-width: 280px; } }

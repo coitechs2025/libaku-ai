@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
-import { Logo, Marque } from "@/components/Logo";
+import { Logo, LogoImage } from "@/components/Logo";
 import { GlobeHero } from "@/components/accueil/GlobeHero";
 import { Compteur } from "@/components/accueil/Compteur";
 import { SECTEURS } from "@/lib/secteurs";
@@ -119,10 +119,7 @@ export default async function Accueil() {
           <div className="lk-grille-fond" aria-hidden="true" />
           <div className="lk-hero-interieur">
             <div className="lk-hero-texte">
-              <div className="lk-hero-marque">
-                <Marque taille={44} />
-                <span>LIBAKU <b>AI</b></span>
-              </div>
+              <div className="lk-hero-marque"><LogoImage hauteur={92} complet /></div>
               <p className="lk-badge"><span className="lk-badge-point" />AI-Powered Global Opportunities Intelligence</p>
               <h1>Les opportunités mondiales, <span className="lk-degrade">désormais à votre portée.</span></h1>
               <p className="lk-chapo">
@@ -277,7 +274,7 @@ export default async function Accueil() {
       <footer className="lk-pied">
         <div className="lk-pied-grille">
           <div>
-            <Logo />
+            <Logo hauteur={54} />
             <p>Veille intelligente des appels d'offres, financements, subventions et partenariats stratégiques à travers le monde.</p>
           </div>
           <nav aria-label="Plan du site">

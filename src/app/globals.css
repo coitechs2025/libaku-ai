@@ -452,3 +452,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
   .criteres td { display: table-cell; border-bottom: 1px solid var(--bord); padding: 6px 8px; }
   .rapport-decision { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* Logo officiel (image) */
+.logo img { max-width: 100%; height: auto; }
+.pc-marque img { max-width: 100%; height: auto !important; max-height: 38px; }
