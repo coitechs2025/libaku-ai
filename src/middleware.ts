@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/auth/callback", "/api/cron"];
+const PUBLIC_PATHS = ["/", "/confidentialite", "/conditions", "/connexion", "/inscription", "/mot-de-passe-oublie", "/auth/callback", "/api/cron"];
 
 export async function middleware(request: NextRequest) {
   // Si Supabase renvoie le lien sur la racine du site (?code=...), on le passe a /auth/callback.

@@ -6,9 +6,10 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Libaku AI — appels d'offres, subventions et innovation en RDC",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://wealthy-peachpuff-butterfly-31.hostingersite.com"),
+  title: "LIBAKU AI — Veille intelligente des opportunités internationales",
   description:
-    "Libaku AI surveille les marchés publics, les subventions et les appels à l'innovation et vous signale chaque matin ceux qui correspondent à votre entreprise.",
+    "LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats stratégiques du monde entier.",
   icons: { icon: "/marque/favicon-64.png", apple: "/marque/apple-touch-icon.png" },
   openGraph: { images: ["/marque/libaku-logo.png"] },
 };

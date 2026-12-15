@@ -1,144 +1,306 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo, LogoComplet } from "@/components/Logo";
-import { SceneAnimee } from "@/components/SceneAnimee";
-import { IcoInnovation, IcoMarche, IcoSubvention } from "@/components/Icones";
+import { createClient as clientAdmin } from "@supabase/supabase-js";
+import { Logo, Marque } from "@/components/Logo";
+import { GlobeHero } from "@/components/accueil/GlobeHero";
+import { Compteur } from "@/components/accueil/Compteur";
+import { SECTEURS } from "@/lib/secteurs";
+import { ETAPES_PLATEFORME, FAMILLES_OPPORTUNITES, FONCTIONNALITES, SECTEURS_VITRINE, SOURCES_VITRINE } from "@/lib/vitrine";
+import "./accueil.css";
 
-export default function Accueil() {
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://wealthy-peachpuff-butterfly-31.hostingersite.com";
+const EDITEUR = "C&O ITECH SOLUTIONS";
+const DESCRIPTION =
+  "LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats stratégiques du monde entier pour vous permettre de ne manquer aucune opportunité.";
+
+export const metadata: Metadata = {
+  title: "LIBAKU AI — Veille intelligente des opportunités internationales",
+  description: DESCRIPTION,
+  alternates: { canonical: SITE },
+  openGraph: {
+    title: "LIBAKU AI — Les opportunités mondiales, désormais à votre portée",
+    description: DESCRIPTION,
+    url: SITE,
+    siteName: "LIBAKU AI",
+    locale: "fr_FR",
+    type: "website",
+    images: ["/marque/libaku-logo.png"],
+  },
+};
+
+type Chiffres = { opportunites: number; sources: number; pays: number; noms: string[] };
+
+// Chiffres reels de la plateforme (aucune valeur inventee). En cas d'indisponibilite, on affiche « — ».
+async function chiffres(): Promise<Chiffres | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !cle) return null;
+  try {
+    const sb = clientAdmin(url, cle, { auth: { persistSession: false } });
+    const [o, s, p] = await Promise.all([
+      sb.from("opportunities").select("id", { count: "exact", head: true }),
+      sb.from("sources").select("name").eq("is_active", true),
+      sb.from("opportunities").select("countries").limit(5000),
+    ]);
+    const noms = (s.data ?? []).map((x) => x.name as string).filter((n) => n !== "Ajout manuel");
+    const pays = new Set((p.data ?? []).flatMap((r) => (r.countries as string[] | null) ?? []));
+    return { opportunites: o.count ?? 0, sources: noms.length, pays: pays.size, noms };
+  } catch {
+    return null;
+  }
+}
+
+function Icone({ d, taille = 22 }: { d: string; taille?: number }) {
   return (
-    <>
-      <header className="hero">
-        <SceneAnimee className="scene" />
-        <div className="contenu">
-          <nav aria-label="Navigation">
-            <Logo />
-            <div className="liens">
-              <a href="#familles">Opportunités</a>
-              <a href="#fonctionnement">Fonctionnement</a>
-              <a href="#pilote">Programme pilote</a>
-              <Link href="/connexion" style={{ color: "var(--menthe)", textDecoration: "none" }}>Se connecter</Link>
-              <Link href="/inscription" className="btn btn-ambre">Créer un compte</Link>
-            </div>
+    <svg viewBox="0 0 24 24" width={taille} height={taille} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+const NAV = [
+  { href: "#accueil", t: "Accueil" },
+  { href: "#opportunites", t: "Opportunités" },
+  { href: "#sources", t: "Sources" },
+  { href: "#fonctionnalites", t: "Fonctionnalités" },
+  { href: "#a-propos", t: "À propos" },
+];
+
+export default async function Accueil() {
+  const c = await chiffres();
+  const stats = [
+    { v: c?.opportunites, l: "Opportunités détectées", d: "Annonces collectées et analysées" },
+    { v: c?.sources, l: "Sources surveillées", d: "Sources institutionnelles actives" },
+    { v: c?.pays, l: "Pays couverts", d: "Pays cités dans les annonces" },
+    { v: SECTEURS.length, l: "Secteurs analysés", d: "Secteurs de la grille Libaku" },
+  ];
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "LIBAKU AI",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    description: DESCRIPTION,
+    url: SITE,
+    inLanguage: "fr",
+    publisher: { "@type": "Organization", name: EDITEUR },
+  };
+
+  return (
+    <div className="lk" id="accueil">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <a className="lk-evitement" href="#contenu">Aller au contenu</a>
+
+      {/* ---------------- Navigation ---------------- */}
+      <header className="lk-nav">
+        <div className="lk-nav-interieur">
+          <Logo />
+          <nav aria-label="Navigation principale" className="lk-nav-liens">
+            {NAV.map((n) => <a key={n.href} href={n.href}>{n.t}</a>)}
           </nav>
-          <div className="hero-grille">
-            <div className="hero-texte">
-              <p className="surtitre">Trouvez. Accédez. Réussissez.</p>
-              <h1>Chaque appel d'offres, chaque subvention, chaque concours. Trouvés pour vous.</h1>
-              <p className="chapo">
-                Libaku AI surveille 26 sources en RDC et à l'international, lit chaque annonce et
-                vous dit chaque matin lesquelles valent votre temps — et pourquoi.
-              </p>
-              <div className="appels">
-                <Link href="/inscription" className="btn btn-ambre">Créer mon compte</Link>
-                <a href="#fonctionnement" className="btn btn-contour">Voir comment ça marche</a>
+          <div className="lk-nav-actions">
+            <Link href="/connexion" className="lk-lien-connexion">Connexion</Link>
+            <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer</Link>
+            <details className="lk-menu">
+              <summary aria-label="Ouvrir le menu"><span /><span /><span /></summary>
+              <div className="lk-menu-panneau">
+                {NAV.map((n) => <a key={n.href} href={n.href}>{n.t}</a>)}
+                <Link href="/connexion">Connexion</Link>
+                <Link href="/inscription" className="lk-btn lk-btn-primaire">Commencer</Link>
               </div>
-            </div>
+            </details>
           </div>
         </div>
       </header>
 
-      <main>
-        <section id="familles" className="section">
-          <div className="contenu">
-            <h2>Trois familles d'opportunités, un seul fil d'actualité.</h2>
-            <div className="familles">
-              <div className="carte">
-                <div className="pastille-icone fam-marche"><IcoMarche /></div>
-                <h3>Marchés publics</h3>
-                <p>Appels d'offres de l'ARMP, de la DGCMP, de la Banque mondiale, des agences de l'ONU et de la BAD.</p>
+      <main id="contenu">
+        {/* ---------------- Hero ---------------- */}
+        <section className="lk-hero">
+          <div className="lk-grille-fond" aria-hidden="true" />
+          <div className="lk-hero-interieur">
+            <div className="lk-hero-texte">
+              <div className="lk-hero-marque">
+                <Marque taille={44} />
+                <span>LIBAKU <b>AI</b></span>
               </div>
-              <div className="carte">
-                <div className="pastille-icone fam-subvention"><IcoSubvention /></div>
-                <h3>Subventions</h3>
-                <p>Appels à propositions de l'UE, d'Enabel, de la GIZ, de l'AFD, de la Francophonie et des grandes fondations.</p>
-              </div>
-              <div className="carte">
-                <div className="pastille-icone fam-innovation"><IcoInnovation /></div>
-                <h3>Innovation &amp; startups</h3>
-                <p>Prix, concours et accélérateurs : Tony Elumelu, Orange, Google for Startups, Digital Africa, timbuktoo.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section style={{ paddingBottom: 112 }}>
-          <div className="contenu deux-col">
-            <div>
-              <p className="surtitre" style={{ color: "var(--ambre-texte)" }}>L'alerte du matin</p>
-              <h2 style={{ fontSize: "clamp(32px, 4vw, 44px)" }}>Chaque matin, seulement ce qui vous concerne.</h2>
-              <p>Un score sur 100 pour chaque annonce, la raison de ce score, la date limite et les pièces à vérifier. Par e-mail et sur WhatsApp, avant 7 h.</p>
-            </div>
-            <div style={{ display: "flex", justifyContent: "center" }}>
-            <div className="apercu" style={{ maxWidth: 460, width: "100%" }} aria-label="Exemple d'alerte du matin">
-              <div className="apercu-tete"><b>Ce matin pour vous</b><span>exemple</span></div>
-              <div className="mini">
-                <div className="score haut">92</div>
-                <div><div className="ligne1" style={{ color: "var(--vert)" }}>Marché · ARMP</div><div className="ligne2">Fourniture d'équipements informatiques</div><div className="ligne3">Clôture dans 12 jours · 2 documents à vérifier</div></div>
-              </div>
-              <div className="mini">
-                <div className="score">78</div>
-                <div><div className="ligne1" style={{ color: "var(--ambre-texte)" }}>Subvention · Enabel</div><div className="ligne2">Transformation numérique des PME</div><div className="ligne3">Clôture dans 27 jours · éligible</div></div>
-              </div>
-              <div className="mini">
-                <div className="score">71</div>
-                <div><div className="ligne1" style={{ color: "var(--violet)" }}>Innovation · Orange</div><div className="ligne2">Prix pour startups à impact</div><div className="ligne3">Sans prise de participation</div></div>
-              </div>
-            </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="fonctionnement" style={{ paddingBottom: 112 }}>
-          <div className="contenu">
-            <div className="panneau">
-              <h2 style={{ fontSize: "clamp(32px, 4vw, 44px)" }}>Comment ça marche</h2>
-              <div className="etapes">
-                <div><div className="num">01</div><h3>Nous collectons</h3><p>26 sources lues automatiquement toutes les deux heures, et vos alertes LinkedIn transférées par e-mail.</p></div>
-                <div><div className="num">02</div><h3>L'IA lit pour vous</h3><p>Montant, date limite, éligibilité, documents exigés : une fiche claire en français, sans rien inventer.</p></div>
-                <div><div className="num">03</div><h3>Un score expliqué</h3><p>Chaque opportunité est notée sur 100 selon votre secteur, votre pays et votre profil — avec la raison du score.</p></div>
-                <div><div className="num">04</div><h3>L'alerte du matin</h3><p>Les meilleures du jour par e-mail et WhatsApp, avant que vos concurrents ne les voient.</p></div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section style={{ paddingBottom: 112 }}>
-          <div className="contenu deux-col">
-            <div>
-              <h2 style={{ fontSize: "clamp(32px, 4vw, 44px)" }}>Vos documents restent chez vous.</h2>
-              <p>
-                Libaku ne stocke aucun fichier. Vous enregistrez seulement les numéros et les dates de
-                validité — RCCM, ID Nat, NIF, CNSS — et nous vous prévenons quand un dossier exige une
-                pièce manquante ou expirée.
+              <p className="lk-badge"><span className="lk-badge-point" />AI-Powered Global Opportunities Intelligence</p>
+              <h1>Les opportunités mondiales, <span className="lk-degrade">désormais à votre portée.</span></h1>
+              <p className="lk-chapo">
+                LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats
+                stratégiques pour vous permettre de ne manquer aucune opportunité.
               </p>
+              <div className="lk-appels">
+                <Link href="/tableau-de-bord" className="lk-btn lk-btn-primaire">
+                  Explorer les opportunités
+                  <Icone d="M5 12h14m-5-5 5 5-5 5" taille={18} />
+                </Link>
+                <a href="#fonctionnalites" className="lk-btn lk-btn-verre">Découvrir LIBAKU AI</a>
+              </div>
+              <p className="lk-signature">Un produit de <b>{EDITEUR}</b></p>
             </div>
-            <div className="registre" aria-label="Exemple de registre légal">
-              <div><b>RCCM</b><span>CD/KIN/RCCM/… · valide</span></div>
-              <div><b>ID Nat</b><span>01-… · valide</span></div>
-              <div><b>Attestation fiscale</b><span className="alerte">expire dans 9 jours</span></div>
-              <div><b>CNSS</b><span>à renseigner</span></div>
+            <GlobeHero />
+          </div>
+        </section>
+
+        {/* ---------------- Statistiques ---------------- */}
+        <section className="lk-stats" aria-labelledby="titre-stats">
+          <h2 id="titre-stats" className="lk-visuellement-cache">LIBAKU AI en chiffres</h2>
+          <div className="lk-stats-grille">
+            {stats.map((s) => (
+              <div key={s.l} className="lk-stat">
+                <strong>{typeof s.v === "number" ? <Compteur valeur={s.v} /> : "—"}</strong>
+                <span className="lk-stat-libelle">{s.l}</span>
+                <span className="lk-stat-detail">{s.d}</span>
+              </div>
+            ))}
+          </div>
+          <p className="lk-stats-note"><span className="lk-badge-point" />Chiffres réels de la plateforme, mis à jour à chaque collecte.</p>
+        </section>
+
+        {/* ---------------- Familles d'opportunites ---------------- */}
+        <section id="opportunites" className="lk-section">
+          <div className="lk-entete">
+            <p className="lk-surtitre">Opportunités</p>
+            <h2>Toutes les familles d'opportunités, au même endroit.</h2>
+            <p>Des marchés publics aux programmes d'accélération, LIBAKU AI suit les formats qui comptent pour les organisations ambitieuses.</p>
+          </div>
+          <div className="lk-familles">
+            {FAMILLES_OPPORTUNITES.map((f, i) => (
+              <article key={f.titre} className="lk-famille">
+                <span className="lk-famille-num">{String(i + 1).padStart(2, "0")}</span>
+                <h3>{f.titre}</h3>
+                <p>{f.texte}</p>
+                <div className="lk-codes">{f.codes.map((code) => <span key={code}>{code}</span>)}</div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------------- Fonctionnalites ---------------- */}
+        <section id="fonctionnalites" className="lk-section">
+          <div className="lk-entete">
+            <p className="lk-surtitre">Fonctionnalités</p>
+            <h2>Une veille qui lit, trie et explique à votre place.</h2>
+          </div>
+          <div className="lk-cartes">
+            {FONCTIONNALITES.map((f) => (
+              <article key={f.titre} className="lk-carte">
+                <span className="lk-carte-icone"><Icone d={f.icone} /></span>
+                <h3>{f.titre}</h3>
+                <p>{f.texte}</p>
+              </article>
+            ))}
+          </div>
+
+          <ol className="lk-parcours" aria-label="Du signal à la décision">
+            {ETAPES_PLATEFORME.map((e, i) => (
+              <li key={e.titre}>
+                <span className="lk-parcours-num">{i + 1}</span>
+                <h3>{e.titre}</h3>
+                <p>{e.texte}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* ---------------- Sources ---------------- */}
+        <section id="sources" className="lk-section lk-section-sources">
+          <div className="lk-entete">
+            <p className="lk-surtitre">Sources internationales</p>
+            <h2>Des sources institutionnelles, humanitaires et financières.</h2>
+            <p>Exemples de sources suivies par LIBAKU AI. La liste s'enrichit en continu.</p>
+          </div>
+          <ul className="lk-sources">
+            {SOURCES_VITRINE.map((s) => {
+              const active = !!s.cle && !!c?.noms.includes(s.cle);
+              return (
+                <li key={s.nom} className={active ? "lk-source active" : "lk-source"}>
+                  <span className="lk-source-nom">{s.nom}</span>
+                  <span className="lk-source-etat">{active ? (s.note ?? "Surveillée") : "Prévue"}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="lk-legende">
+            <span><i className="lk-pastille active" />Surveillée : source configurée dans la collecte</span>
+            <span><i className="lk-pastille" />Prévue : intégration à venir</span>
+          </p>
+        </section>
+
+        {/* ---------------- Secteurs ---------------- */}
+        <section className="lk-section">
+          <div className="lk-entete">
+            <p className="lk-surtitre">Secteurs d'intervention</p>
+            <h2>Pensée pour tous les métiers de l'impact et de l'économie.</h2>
+            <p>{SECTEURS.length} secteurs dans la grille d'analyse, y compris les métiers du futur — et de nouveaux secteurs s'ajoutent sans refonte.</p>
+          </div>
+          <ul className="lk-secteurs">
+            {SECTEURS_VITRINE.map((s) => (
+              <li key={s.nom}><Icone d={s.icone} taille={20} /><span>{s.nom}</span></li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ---------------- A propos ---------------- */}
+        <section id="a-propos" className="lk-section">
+          <div className="lk-apropos">
+            <div>
+              <p className="lk-surtitre">À propos</p>
+              <h2>Une identité, une mission : <span className="lk-degrade">trouver, accéder, réussir.</span></h2>
+            </div>
+            <div className="lk-apropos-texte">
+              <p>
+                LIBAKU AI est une plateforme de veille stratégique conçue pour les entreprises, ONG, institutions,
+                consultants et entrepreneurs qui répondent à des opportunités internationales.
+              </p>
+              <p>
+                Elle réunit en un seul endroit la détection des annonces, leur lecture par l'intelligence artificielle,
+                l'évaluation de votre éligibilité et la préparation de la décision.
+              </p>
+              <p className="lk-signature">LIBAKU AI — Un produit de <b>{EDITEUR}</b></p>
             </div>
           </div>
         </section>
 
-        <section id="pilote" style={{ paddingBottom: 112 }}>
-          <div className="contenu">
-            <div className="bandeau">
-              <div>
-                <h2 style={{ fontSize: "clamp(32px, 4.5vw, 48px)" }}>Programme pilote : 20 places.</h2>
-                <p>Entreprises, ONG et startups de RDC, accompagnées par CO ITECH SOLUTIONS pendant tout le pilote.</p>
-              </div>
-              <Link href="/inscription" className="btn btn-foret" style={{ minHeight: 56, padding: "0 32px", fontSize: 17 }}>Réserver ma place</Link>
-            </div>
+        {/* ---------------- Appel final ---------------- */}
+        <section className="lk-final">
+          <h2>Ne laissez plus passer une opportunité.</h2>
+          <p>Créez votre compte, décrivez votre organisation, et laissez LIBAKU AI faire la veille.</p>
+          <div className="lk-appels">
+            <Link href="/inscription" className="lk-btn lk-btn-primaire">Commencer</Link>
+            <Link href="/connexion" className="lk-btn lk-btn-verre">Connexion</Link>
           </div>
         </section>
       </main>
 
-      <footer className="pied">
-        <div className="contenu">
-          <span style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}><LogoComplet largeur={170} /> un produit de CO ITECH SOLUTIONS, Kinshasa</span>
-          <span>© {new Date().getFullYear()}</span>
+      {/* ---------------- Pied de page ---------------- */}
+      <footer className="lk-pied">
+        <div className="lk-pied-grille">
+          <div>
+            <Logo />
+            <p>Veille intelligente des appels d'offres, financements, subventions et partenariats stratégiques à travers le monde.</p>
+          </div>
+          <nav aria-label="Plan du site">
+            <h3>Navigation</h3>
+            {NAV.map((n) => <a key={n.href} href={n.href}>{n.t}</a>)}
+          </nav>
+          <div>
+            <h3>Plateforme</h3>
+            <Link href="/connexion">Connexion</Link>
+            <Link href="/inscription">Créer un compte</Link>
+            <Link href="/confidentialite">Confidentialité</Link>
+            <Link href="/conditions">Conditions d'utilisation</Link>
+          </div>
+          <div>
+            <h3>Contact</h3>
+            <a href="mailto:direction@coitechs.com">direction@coitechs.com</a>
+          </div>
+        </div>
+        <div className="lk-pied-bas">
+          <p><b>LIBAKU AI — Un produit de {EDITEUR}</b></p>
+          <p>© {new Date().getFullYear()} {EDITEUR}. Tous droits réservés.</p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }
