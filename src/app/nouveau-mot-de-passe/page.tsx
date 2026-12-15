@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Logo";
+import { SceneAnimee } from "@/components/SceneAnimee";
 
 export default function NouveauMotDePasse() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export default function NouveauMotDePasse() {
 
   return (
     <main className="acces">
+      <SceneAnimee className="scene" intensite={0.7} />
       <div className="contenu"><Logo /></div>
       <div className="acces-boite">
         <h1>Nouveau mot de passe</h1>

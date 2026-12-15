@@ -21,7 +21,8 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
         {active && (
           <details className="orgs">
             <summary>
-              <span className="orgs-pastille">{initiales(active.nom)}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <span className="orgs-pastille">{active.logo ? <img src={active.logo} alt="" /> : initiales(active.nom)}</span>
               <span className="orgs-nom">{active.nom}<small>{liste.length} organisation{liste.length > 1 ? "s" : ""} · changer</small></span>
             </summary>
             <div className="orgs-menu">
@@ -29,7 +30,8 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
                 <form key={o.organization_id} action={choisirOrganisation}>
                   <input type="hidden" name="organization_id" value={o.organization_id} />
                   <button className={o.organization_id === active.organization_id ? "on" : undefined}>
-                    <span className="orgs-pastille">{initiales(o.nom)}</span>{o.nom}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <span className="orgs-pastille">{o.logo ? <img src={o.logo} alt="" /> : initiales(o.nom)}</span>{o.nom}
                   </button>
                 </form>
               ))}

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, mettreAJourProfil } from "../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
+import { LogoOrganisation } from "@/components/LogoOrganisation";
 import { organisationActive } from "@/lib/organisation";
 
 const TYPES_LEGAUX: Record<string, string> = {
@@ -65,6 +66,10 @@ export default async function Profil({
       <form action={mettreAJourProfil} className="carte" style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
         <input type="hidden" name="id" value={org?.id} />
         <h2 style={{ fontSize: 22 }}>Identité</h2>
+        <div className="champ">
+          <span style={{ fontWeight: 600, fontSize: 14 }}>Logo</span>
+          <LogoOrganisation orgId={membre.organization_id} url={org?.logo_url ?? null} modifiable={estAdmin} />
+        </div>
         <div className="grille-champs">
           <C id="nom" label="Nom"><input id="nom" name="nom" defaultValue={org?.name ?? ""} required /></C>
           <C id="type" label="Type">
@@ -78,7 +83,11 @@ export default async function Profil({
           </C>
           <C id="statut_juridique" label="Statut juridique"><input id="statut_juridique" name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL…" /></C>
           <C id="annee_creation" label="Année de création"><input id="annee_creation" name="annee_creation" type="number" defaultValue={org?.created_year ?? ""} /></C>
+          <C id="province" label="Province du siège"><input id="province" name="province" defaultValue={org?.province ?? ""} /></C>
+          <C id="ville" label="Ville"><input id="ville" name="ville" defaultValue={org?.city ?? ""} /></C>
+          <C id="site_web" label="Site web"><input id="site_web" name="site_web" defaultValue={org?.website ?? ""} /></C>
         </div>
+        <C id="description" label="Présentation"><textarea id="description" name="description" rows={3} maxLength={600} defaultValue={org?.description ?? ""} /></C>
 
         <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
         <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>

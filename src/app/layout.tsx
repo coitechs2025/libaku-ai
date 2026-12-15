@@ -9,9 +9,11 @@ export const metadata: Metadata = {
   title: "Libaku AI — appels d'offres, subventions et innovation en RDC",
   description:
     "Libaku AI surveille les marchés publics, les subventions et les appels à l'innovation et vous signale chaque matin ceux qui correspondent à votre entreprise.",
+  icons: { icon: "/marque/favicon-64.png", apple: "/marque/apple-touch-icon.png" },
+  openGraph: { images: ["/marque/libaku-logo.png"] },
 };
 
-export const viewport: Viewport = { themeColor: "#0a3b2c", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#071a45", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,21 +1,30 @@
 import Link from "next/link";
 
-// Monogramme Libaku : un « L » sur pastille ambre, avec un point = l'opportunite reperee.
+// Icône de la marque (globe, anneau orange, loupe) sur pastille blanche,
+// lisible sur les fonds sombres comme clairs.
 export function Marque({ taille = 34 }: { taille?: number }) {
   return (
-    <svg width={taille} height={taille} viewBox="0 0 34 34" aria-hidden="true">
-      <rect width="34" height="34" rx="9" fill="#E9A23B" />
-      <path d="M11 8v18h13" stroke="#0A3B2C" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="23" cy="11" r="3" fill="#0A3B2C" />
-    </svg>
+    <span className="marque-tuile" style={{ width: taille, height: taille }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/marque/libaku-icone.webp" alt="" width={taille} height={taille} />
+    </span>
   );
 }
 
+// Logo compact : icône + nom. `sombre` pour un fond clair.
 export function Logo({ href = "/", sombre = false }: { href?: string; sombre?: boolean }) {
   return (
     <Link href={href} className={sombre ? "logo sombre" : "logo"} aria-label="Libaku AI, accueil">
       <Marque />
       <span>Libaku<em> AI</em></span>
     </Link>
+  );
+}
+
+// Logo officiel complet (avec signature), pour les fonds clairs.
+export function LogoComplet({ largeur = 220 }: { largeur?: number }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/marque/libaku-logo.webp" alt="Libaku AI — Trouvez. Accédez. Réussissez." width={largeur} height={Math.round(largeur * 0.294)} style={{ display: "block", height: "auto" }} />
   );
 }

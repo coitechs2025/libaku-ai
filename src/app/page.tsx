@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { Logo, LogoComplet } from "@/components/Logo";
+import { SceneAnimee } from "@/components/SceneAnimee";
 import { IcoInnovation, IcoMarche, IcoSubvention } from "@/components/Icones";
 
 export default function Accueil() {
   return (
     <>
       <header className="hero">
+        <SceneAnimee className="scene" />
         <div className="contenu">
           <nav aria-label="Navigation">
             <Logo />
@@ -19,7 +21,7 @@ export default function Accueil() {
           </nav>
           <div className="hero-grille">
             <div className="hero-texte">
-              <p className="surtitre">Libaku · « la chance » en lingala</p>
+              <p className="surtitre">Trouvez. Accédez. Réussissez.</p>
               <h1>Chaque appel d'offres, chaque subvention, chaque concours. Trouvés pour vous.</h1>
               <p className="chapo">
                 Libaku AI surveille 26 sources en RDC et à l'international, lit chaque annonce et
@@ -28,21 +30,6 @@ export default function Accueil() {
               <div className="appels">
                 <Link href="/inscription" className="btn btn-ambre">Créer mon compte</Link>
                 <a href="#fonctionnement" className="btn btn-contour">Voir comment ça marche</a>
-              </div>
-            </div>
-            <div className="apercu" aria-label="Exemple d'alerte du matin">
-              <div className="apercu-tete"><b>Ce matin pour vous</b><span>exemple</span></div>
-              <div className="mini">
-                <div className="score haut">92</div>
-                <div><div className="ligne1" style={{ color: "var(--vert)" }}>Marché · ARMP</div><div className="ligne2">Fourniture d'équipements informatiques</div><div className="ligne3">Clôture dans 12 jours · 2 documents à vérifier</div></div>
-              </div>
-              <div className="mini">
-                <div className="score">78</div>
-                <div><div className="ligne1" style={{ color: "var(--ambre-texte)" }}>Subvention · Enabel</div><div className="ligne2">Transformation numérique des PME</div><div className="ligne3">Clôture dans 27 jours · éligible</div></div>
-              </div>
-              <div className="mini">
-                <div className="score">71</div>
-                <div><div className="ligne1" style={{ color: "var(--violet)" }}>Innovation · Orange</div><div className="ligne2">Prix pour startups à impact</div><div className="ligne3">Sans prise de participation</div></div>
               </div>
             </div>
           </div>
@@ -69,6 +56,33 @@ export default function Accueil() {
                 <h3>Innovation &amp; startups</h3>
                 <p>Prix, concours et accélérateurs : Tony Elumelu, Orange, Google for Startups, Digital Africa, timbuktoo.</p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section style={{ paddingBottom: 112 }}>
+          <div className="contenu deux-col">
+            <div>
+              <p className="surtitre" style={{ color: "var(--ambre-texte)" }}>L'alerte du matin</p>
+              <h2 style={{ fontSize: "clamp(32px, 4vw, 44px)" }}>Chaque matin, seulement ce qui vous concerne.</h2>
+              <p>Un score sur 100 pour chaque annonce, la raison de ce score, la date limite et les pièces à vérifier. Par e-mail et sur WhatsApp, avant 7 h.</p>
+            </div>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+            <div className="apercu" style={{ maxWidth: 460, width: "100%" }} aria-label="Exemple d'alerte du matin">
+              <div className="apercu-tete"><b>Ce matin pour vous</b><span>exemple</span></div>
+              <div className="mini">
+                <div className="score haut">92</div>
+                <div><div className="ligne1" style={{ color: "var(--vert)" }}>Marché · ARMP</div><div className="ligne2">Fourniture d'équipements informatiques</div><div className="ligne3">Clôture dans 12 jours · 2 documents à vérifier</div></div>
+              </div>
+              <div className="mini">
+                <div className="score">78</div>
+                <div><div className="ligne1" style={{ color: "var(--ambre-texte)" }}>Subvention · Enabel</div><div className="ligne2">Transformation numérique des PME</div><div className="ligne3">Clôture dans 27 jours · éligible</div></div>
+              </div>
+              <div className="mini">
+                <div className="score">71</div>
+                <div><div className="ligne1" style={{ color: "var(--violet)" }}>Innovation · Orange</div><div className="ligne2">Prix pour startups à impact</div><div className="ligne3">Sans prise de participation</div></div>
+              </div>
+            </div>
             </div>
           </div>
         </section>
@@ -121,7 +135,7 @@ export default function Accueil() {
 
       <footer className="pied">
         <div className="contenu">
-          <span><strong style={{ color: "var(--encre)" }}>Libaku AI</strong> — un produit de CO ITECH SOLUTIONS, Kinshasa</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}><LogoComplet largeur={170} /> un produit de CO ITECH SOLUTIONS, Kinshasa</span>
           <span>© {new Date().getFullYear()}</span>
         </div>
       </footer>

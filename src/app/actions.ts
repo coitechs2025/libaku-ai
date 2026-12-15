@@ -58,6 +58,10 @@ export async function mettreAJourProfil(formData: FormData) {
       org_type: String(formData.get("type") ?? "") || null,
       legal_status: String(formData.get("statut_juridique") ?? "") || null,
       created_year: nombre(formData.get("annee_creation")),
+      province: String(formData.get("province") ?? "").trim() || null,
+      city: String(formData.get("ville") ?? "").trim() || null,
+      website: String(formData.get("site_web") ?? "").trim() || null,
+      description: String(formData.get("description") ?? "").trim().slice(0, 600) || null,
       annual_budget_usd: nombre(formData.get("budget_annuel")),
       sectors: liste(formData.get("secteurs")),
       keywords: liste(formData.get("mots_cles")),
@@ -162,7 +166,7 @@ export type ProfilComplet = {
 };
 
 // Parcours de creation : cree l'organisation, son profil et son registre legal en une fois.
-export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreur?: string }> {
+export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreur?: string; orgId?: string }> {
   const supabase = await createClient();
   const nom = p.nom.trim();
   if (nom.length < 2) return { erreur: "Le nom de l'organisation est obligatoire." };
@@ -221,5 +225,5 @@ export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreu
 
   (await cookies()).set(COOKIE_ORG, orgId as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/", "layout");
-  return {};
+  return { orgId: orgId as string };
 }

@@ -101,7 +101,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
           {o.summary_fr && (
             <section className="carte">
               <h2 style={{ fontSize: 20 }}>Résumé</h2>
-              <p style={{ margin: "12px 0 0", fontSize: 16, lineHeight: 1.7, color: "#33403a" }}>{o.summary_fr}</p>
+              <p style={{ margin: "12px 0 0", fontSize: 16, lineHeight: 1.7, color: "var(--texte-2)" }}>{o.summary_fr}</p>
             </section>
           )}
 

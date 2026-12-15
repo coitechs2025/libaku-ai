@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { creerEntrepriseComplete, type ProfilComplet } from "../actions";
 import { Marque } from "@/components/Logo";
+import { SceneAnimee } from "@/components/SceneAnimee";
 
 /* ------------------------------------------------------------------ */
 /* Referentiels                                                        */
@@ -25,26 +27,77 @@ const PROVINCES = [
   "Nord-Ubangi", "Sud-Ubangi", "Mongala", "Équateur", "Tshuapa", "Tanganyika", "Haut-Lomami", "Lualaba", "Haut-Katanga",
 ];
 
-const SECTEURS: { v: string; motsCles: string[] }[] = [
-  { v: "Informatique & numérique", motsCles: ["logiciel", "informatique", "système d'information", "réseaux", "cybersécurité"] },
-  { v: "Conseil & études", motsCles: ["étude", "consultance", "audit", "assistance technique"] },
-  { v: "Suivi-évaluation & données", motsCles: ["suivi-évaluation", "collecte de données", "enquête", "évaluation"] },
-  { v: "BTP & infrastructures", motsCles: ["construction", "réhabilitation", "génie civil", "contrôle des travaux"] },
-  { v: "Énergie & solaire", motsCles: ["solaire", "énergie", "électrification", "éclairage"] },
-  { v: "Eau, hygiène & assainissement", motsCles: ["eau potable", "assainissement", "forage", "WASH"] },
-  { v: "Santé", motsCles: ["santé", "médicaments", "équipements médicaux", "nutrition"] },
-  { v: "Éducation & formation", motsCles: ["formation", "renforcement des capacités", "éducation"] },
-  { v: "Agriculture & élevage", motsCles: ["agriculture", "semences", "élevage", "agro-industrie"] },
-  { v: "Environnement & climat", motsCles: ["environnement", "climat", "biodiversité", "reboisement"] },
-  { v: "Géomatique & cartographie", motsCles: ["SIG", "cartographie", "télédétection", "géomatique"] },
-  { v: "Logistique & transport", motsCles: ["transport", "logistique", "véhicules", "fourniture"] },
-  { v: "Fournitures & équipements", motsCles: ["fourniture", "équipements", "mobilier", "matériel"] },
-  { v: "Genre & protection", motsCles: ["genre", "VBG", "protection", "leadership féminin"] },
-  { v: "Gouvernance & droits", motsCles: ["gouvernance", "droits humains", "justice", "décentralisation"] },
-  { v: "Finance & microfinance", motsCles: ["microfinance", "inclusion financière", "transferts monétaires"] },
-  { v: "Communication & médias", motsCles: ["communication", "sensibilisation", "médias", "événementiel"] },
-  { v: "Sécurité & gardiennage", motsCles: ["sécurité", "gardiennage", "vidéosurveillance"] },
+type Secteur = { v: string; motsCles: string[] };
+const GROUPES_SECTEURS: { titre: string; secteurs: Secteur[] }[] = [
+  {
+    titre: "Services & conseil",
+    secteurs: [
+      { v: "Conseil & études", motsCles: ["étude", "consultance", "audit", "assistance technique"] },
+      { v: "Suivi-évaluation & données", motsCles: ["suivi-évaluation", "collecte de données", "enquête", "évaluation"] },
+      { v: "Juridique, fiscal & comptable", motsCles: ["juridique", "comptabilité", "audit financier", "fiscalité"] },
+      { v: "Ressources humaines & recrutement", motsCles: ["recrutement", "ressources humaines", "gestion du personnel"] },
+      { v: "Formation & renforcement des capacités", motsCles: ["formation", "renforcement des capacités", "coaching"] },
+      { v: "Communication & médias", motsCles: ["communication", "sensibilisation", "médias", "événementiel"] },
+    ],
+  },
+  {
+    titre: "Infrastructures, industrie & ressources",
+    secteurs: [
+      { v: "BTP & infrastructures", motsCles: ["construction", "réhabilitation", "génie civil", "contrôle des travaux"] },
+      { v: "Énergie & électricité", motsCles: ["énergie", "électrification", "réseau électrique", "éclairage"] },
+      { v: "Eau, hygiène & assainissement", motsCles: ["eau potable", "assainissement", "forage", "WASH"] },
+      { v: "Mines & hydrocarbures", motsCles: ["mines", "géologie", "hydrocarbures", "carrières"] },
+      { v: "Industrie & transformation", motsCles: ["industrie", "transformation", "usine", "manufacture"] },
+      { v: "Télécommunications", motsCles: ["télécommunications", "fibre optique", "réseau mobile"] },
+      { v: "Transport & logistique", motsCles: ["transport", "logistique", "véhicules", "entreposage"] },
+      { v: "Immobilier & urbanisme", motsCles: ["immobilier", "urbanisme", "aménagement", "cadastre"] },
+    ],
+  },
+  {
+    titre: "Social, santé & territoires",
+    secteurs: [
+      { v: "Santé", motsCles: ["santé", "médicaments", "équipements médicaux", "nutrition"] },
+      { v: "Éducation", motsCles: ["éducation", "école", "enseignement", "alphabétisation"] },
+      { v: "Agriculture & élevage", motsCles: ["agriculture", "semences", "élevage", "agro-industrie"] },
+      { v: "Pêche & sécurité alimentaire", motsCles: ["pêche", "sécurité alimentaire", "aquaculture"] },
+      { v: "Environnement & biodiversité", motsCles: ["environnement", "biodiversité", "forêt", "conservation"] },
+      { v: "Genre & protection", motsCles: ["genre", "VBG", "protection", "leadership féminin"] },
+      { v: "Gouvernance & droits humains", motsCles: ["gouvernance", "droits humains", "justice", "décentralisation"] },
+      { v: "Humanitaire & urgence", motsCles: ["humanitaire", "urgence", "abris", "distribution"] },
+      { v: "Culture, sport & industries créatives", motsCles: ["culture", "sport", "industries créatives", "patrimoine"] },
+      { v: "Tourisme & hôtellerie", motsCles: ["tourisme", "hôtellerie", "restauration"] },
+    ],
+  },
+  {
+    titre: "Commerce & finance",
+    secteurs: [
+      { v: "Commerce & distribution", motsCles: ["commerce", "distribution", "import-export", "grossiste"] },
+      { v: "Fournitures & équipements", motsCles: ["fourniture", "équipements", "mobilier", "matériel"] },
+      { v: "Banque, microfinance & assurance", motsCles: ["microfinance", "inclusion financière", "assurance", "crédit"] },
+      { v: "Sécurité & gardiennage", motsCles: ["sécurité", "gardiennage", "vidéosurveillance"] },
+    ],
+  },
+  {
+    titre: "Numérique & métiers du futur",
+    secteurs: [
+      { v: "Informatique & logiciels", motsCles: ["logiciel", "informatique", "système d'information", "réseaux"] },
+      { v: "Intelligence artificielle & data science", motsCles: ["intelligence artificielle", "data science", "apprentissage automatique", "analyse de données"] },
+      { v: "Cybersécurité", motsCles: ["cybersécurité", "sécurité informatique", "protection des données"] },
+      { v: "Cloud & infrastructures numériques", motsCles: ["cloud", "hébergement", "datacenter", "infrastructure numérique"] },
+      { v: "Fintech & paiement mobile", motsCles: ["fintech", "paiement mobile", "mobile money", "transferts monétaires"] },
+      { v: "E-commerce & plateformes", motsCles: ["e-commerce", "marketplace", "plateforme numérique"] },
+      { v: "Agritech", motsCles: ["agritech", "agriculture intelligente", "traçabilité"] },
+      { v: "Healthtech & télémédecine", motsCles: ["e-santé", "télémédecine", "dossier médical"] },
+      { v: "Edtech & e-learning", motsCles: ["e-learning", "edtech", "formation en ligne"] },
+      { v: "Géomatique, SIG & drones", motsCles: ["SIG", "cartographie", "télédétection", "drones"] },
+      { v: "Énergies renouvelables & mobilité électrique", motsCles: ["solaire", "énergies renouvelables", "mini-réseaux", "mobilité électrique"] },
+      { v: "Économie verte & crédits carbone", motsCles: ["économie verte", "crédits carbone", "économie circulaire", "recyclage"] },
+      { v: "IoT, robotique & villes intelligentes", motsCles: ["IoT", "objets connectés", "robotique", "ville intelligente"] },
+      { v: "Blockchain & identité numérique", motsCles: ["blockchain", "identité numérique", "registres numériques"] },
+    ],
+  },
 ];
+const SECTEURS: Secteur[] = GROUPES_SECTEURS.flatMap((g) => g.secteurs);
 
 const PAYS = [
   { v: "CD", t: "RD Congo" }, { v: "CG", t: "Congo" }, { v: "RW", t: "Rwanda" }, { v: "BI", t: "Burundi" },
@@ -97,6 +150,8 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
   const [province, setProvince] = useState("Kinshasa");
   const [ville, setVille] = useState("");
   const [site, setSite] = useState("");
+  const [logo, setLogo] = useState<File | null>(null);
+  const [logoApercu, setLogoApercu] = useState("");
   // Activite
   const [secteurs, setSecteurs] = useState<string[]>([]);
   const [motsCles, setMotsCles] = useState<string[]>([]);
@@ -158,8 +213,19 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
     };
     demarrer(async () => {
       const r = await creerEntrepriseComplete(profil);
-      if (r.erreur) setErreur(r.erreur);
-      else router.push("/tableau-de-bord?bienvenue=1");
+      if (r.erreur || !r.orgId) { setErreur(r.erreur ?? "Création impossible."); return; }
+      if (logo) {
+        // Le logo est envoye apres la creation : il est range sous l'identifiant de l'organisation.
+        const supabase = createClient();
+        const ext = logo.type === "image/png" ? "png" : logo.type === "image/webp" ? "webp" : "jpg";
+        const chemin = `${r.orgId}/logo.${ext}`;
+        const { error } = await supabase.storage.from("logos").upload(chemin, logo, { upsert: true, contentType: logo.type });
+        if (!error) {
+          const url = supabase.storage.from("logos").getPublicUrl(chemin).data.publicUrl;
+          await supabase.from("organizations").update({ logo_url: `${url}?v=${Date.now()}` }).eq("id", r.orgId);
+        }
+      }
+      router.push("/tableau-de-bord?bienvenue=1");
     });
   };
 
@@ -174,11 +240,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
     <div className="pc">
       {/* ---------------- Panneau gauche : progression + fiche vivante ---------------- */}
       <aside className="pc-gauche">
-        <svg className="pc-relief" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          {Array.from({ length: 14 }).map((_, i) => (
-            <path key={i} d={`M-40 ${120 + i * 55} C 140 ${60 + i * 58}, 260 ${200 + i * 50}, 380 ${130 + i * 56} S 620 ${90 + i * 60}, 680 ${160 + i * 52}`} />
-          ))}
-        </svg>
+        <SceneAnimee className="scene" intensite={0.6} />
         <div className="pc-gauche-haut">
           <div className="pc-marque"><Marque taille={30} /><span>Libaku<em> AI</em></span></div>
           <p className="pc-sur">{dejaInscrit > 0 ? `Organisation n° ${dejaInscrit + 1} sur 3` : "Profil d'organisation"}</p>
@@ -200,6 +262,8 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
             <span>{completude}%</span>
           </div>
           <div className="pc-jauge"><i style={{ width: `${completude}%` }} /></div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logoApercu && <img src={logoApercu} alt="" style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 10, background: "#fff", border: "1px solid #e6eaf2", marginBottom: 12 }} />}
           <h3>{nom.trim() || "Votre organisation"}</h3>
           <p className="pc-fiche-sous">
             {[typeLibelle, statut, annee && `depuis ${annee}`].filter(Boolean).join(" · ") || "Type, statut, année"}
@@ -233,6 +297,27 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
               <div className="pc-bloc">
                 <label className="pc-label" htmlFor="nom">Nom de l'organisation</label>
                 <input id="nom" className="pc-grand" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. CO ITECH SOLUTIONS" autoComplete="organization" />
+              </div>
+
+              <div className="pc-bloc">
+                <span className="pc-label">Logo de l'organisation <span className="pc-option">facultatif · PNG, JPG ou WebP, 1 Mo max.</span></span>
+                <div className="logo-org">
+                  <div className="logo-org-apercu">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {logoApercu ? <img src={logoApercu} alt="Aperçu du logo" /> : "Aucun logo"}
+                  </div>
+                  <label className="btn btn-blanc">
+                    {logo ? "Changer le logo" : "Choisir un fichier"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        if (f.size > 1024 * 1024) { setErreur("Le logo dépasse 1 Mo."); return; }
+                        setErreur(""); setLogo(f); setLogoApercu(URL.createObjectURL(f));
+                      }} />
+                  </label>
+                  {logo && <button type="button" className="pc-retour" style={{ minHeight: 44 }} onClick={() => { setLogo(null); setLogoApercu(""); }}>Retirer</button>}
+                </div>
               </div>
 
               <fieldset className="pc-bloc">
@@ -303,11 +388,16 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
 
               <fieldset className="pc-bloc">
                 <legend className="pc-label">Secteurs d'activité <span className="pc-option">{secteurs.length} choisi{secteurs.length > 1 ? "s" : ""}</span></legend>
-                <div className="pc-puces">
-                  {SECTEURS.map((s) => (
-                    <button type="button" key={s.v} className={secteurs.includes(s.v) ? "pc-puce on" : "pc-puce"} aria-pressed={secteurs.includes(s.v)} onClick={() => setSecteurs(bascule(secteurs, s.v))}>{s.v}</button>
-                  ))}
-                </div>
+                {GROUPES_SECTEURS.map((g) => (
+                  <div key={g.titre}>
+                    <p className="pc-groupe-titre">{g.titre}</p>
+                    <div className="pc-puces">
+                      {g.secteurs.map((s) => (
+                        <button type="button" key={s.v} className={secteurs.includes(s.v) ? "pc-puce on" : "pc-puce"} aria-pressed={secteurs.includes(s.v)} onClick={() => setSecteurs(bascule(secteurs, s.v))}>{s.v}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </fieldset>
 
               <div className="pc-bloc">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Logo";
+import { SceneAnimee } from "@/components/SceneAnimee";
 
 // Connexion par mot de passe, ou par lien envoye par e-mail.
 export default function Connexion() {
@@ -45,6 +46,7 @@ export default function Connexion() {
 
   return (
     <main className="acces">
+      <SceneAnimee className="scene" intensite={0.7} />
       <div className="contenu"><Logo /></div>
       <div className="acces-boite">
         <h1>Connexion</h1>
