@@ -41,7 +41,7 @@ export const SOURCES_VITRINE: { nom: string; cle: string | null; note?: string }
   { nom: "GIZ", cle: "GIZ" },
   { nom: "Enabel", cle: "Enabel" },
   { nom: "Mediacongo", cle: "Mediacongo" },
-  { nom: "LinkedIn", cle: "Alertes LinkedIn (transfert email)", note: "via vos alertes e-mail" },
+  { nom: "LinkedIn", cle: "Alertes LinkedIn (transfert email)", note: "Alertes e-mail · branchement en cours" },
 ];
 
 export const SECTEURS_VITRINE = [

@@ -4,6 +4,8 @@ import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { Logo, LogoImage } from "@/components/Logo";
 import { GlobeHero } from "@/components/accueil/GlobeHero";
 import { Compteur } from "@/components/accueil/Compteur";
+import { ConnexionRapide } from "@/components/accueil/ConnexionRapide";
+import { createClient } from "@/lib/supabase/server";
 import { SECTEURS } from "@/lib/secteurs";
 import { ETAPES_PLATEFORME, FAMILLES_OPPORTUNITES, FONCTIONNALITES, SECTEURS_VITRINE, SOURCES_VITRINE } from "@/lib/vitrine";
 import "./accueil.css";
@@ -28,7 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-type Chiffres = { opportunites: number; sources: number; pays: number; noms: string[] };
+type Chiffres = { opportunites: number; catalogue: number; collecte: string[]; pays: number; noms: string[] };
 
 // Chiffres reels de la plateforme (aucune valeur inventee). En cas d'indisponibilite, on affiche « — ».
 async function chiffres(): Promise<Chiffres | null> {
@@ -39,12 +41,14 @@ async function chiffres(): Promise<Chiffres | null> {
     const sb = clientAdmin(url, cle, { auth: { persistSession: false } });
     const [o, s, p] = await Promise.all([
       sb.from("opportunities").select("id", { count: "exact", head: true }),
-      sb.from("sources").select("name").eq("is_active", true),
+      sb.from("sources").select("name, last_collected_at").eq("is_active", true),
       sb.from("opportunities").select("countries").limit(5000),
     ]);
-    const noms = (s.data ?? []).map((x) => x.name as string).filter((n) => n !== "Ajout manuel");
+    const lignes = (s.data ?? []).filter((x) => x.name !== "Ajout manuel");
+    const noms = lignes.map((x) => x.name as string);
+    const collecte = lignes.filter((x) => x.last_collected_at).map((x) => x.name as string);
     const pays = new Set((p.data ?? []).flatMap((r) => (r.countries as string[] | null) ?? []));
-    return { opportunites: o.count ?? 0, sources: noms.length, pays: pays.size, noms };
+    return { opportunites: o.count ?? 0, catalogue: noms.length, collecte, pays: pays.size, noms };
   } catch {
     return null;
   }
@@ -67,10 +71,12 @@ const NAV = [
 ];
 
 export default async function Accueil() {
-  const c = await chiffres();
+  const supabase = await createClient();
+  const [c, { data: { user } }] = await Promise.all([chiffres(), supabase.auth.getUser()]);
+  const prenom = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? null;
   const stats = [
     { v: c?.opportunites, l: "Opportunités détectées", d: "Annonces collectées et analysées" },
-    { v: c?.sources, l: "Sources surveillées", d: "Sources institutionnelles actives" },
+    { v: c?.catalogue, l: "Sources au catalogue", d: c ? `dont ${c.collecte.length} en collecte automatique` : "Sources institutionnelles" },
     { v: c?.pays, l: "Pays couverts", d: "Pays cités dans les annonces" },
     { v: SECTEURS.length, l: "Secteurs analysés", d: "Secteurs de la grille Libaku" },
   ];
@@ -135,7 +141,9 @@ export default async function Accueil() {
               </div>
               <p className="lk-signature">Un produit de <b>{EDITEUR}</b></p>
             </div>
-            <GlobeHero />
+            <GlobeHero>
+              <ConnexionRapide connecte={!!user} nom={prenom} />
+            </GlobeHero>
           </div>
         </section>
 
@@ -205,21 +213,24 @@ export default async function Accueil() {
           <div className="lk-entete">
             <p className="lk-surtitre">Sources internationales</p>
             <h2>Des sources institutionnelles, humanitaires et financières.</h2>
-            <p>Exemples de sources suivies par LIBAKU AI. La liste s'enrichit en continu.</p>
+            <p>Exemples de sources du catalogue LIBAKU AI, avec leur état réel de branchement. La liste s'enrichit en continu.</p>
           </div>
           <ul className="lk-sources">
             {SOURCES_VITRINE.map((s) => {
-              const active = !!s.cle && !!c?.noms.includes(s.cle);
+              const auto = !!s.cle && !!c?.collecte.includes(s.cle);
+              const catalogue = !!s.cle && !!c?.noms.includes(s.cle);
+              const etat = auto ? "Collecte automatique" : catalogue ? (s.note ?? "Au catalogue") : "Prévue";
               return (
-                <li key={s.nom} className={active ? "lk-source active" : "lk-source"}>
+                <li key={s.nom} className={auto ? "lk-source active" : catalogue ? "lk-source catalogue" : "lk-source"}>
                   <span className="lk-source-nom">{s.nom}</span>
-                  <span className="lk-source-etat">{active ? (s.note ?? "Surveillée") : "Prévue"}</span>
+                  <span className="lk-source-etat">{etat}</span>
                 </li>
               );
             })}
           </ul>
           <p className="lk-legende">
-            <span><i className="lk-pastille active" />Surveillée : source configurée dans la collecte</span>
+            <span><i className="lk-pastille active" />Collecte automatique : relevée plusieurs fois par jour</span>
+            <span><i className="lk-pastille catalogue" />Au catalogue : branchement en cours</span>
             <span><i className="lk-pastille" />Prévue : intégration à venir</span>
           </p>
         </section>

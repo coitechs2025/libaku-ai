@@ -10,3 +10,6 @@ export const IcoExterne = ({ taille = 16 }: P) => (<svg {...base(taille)}><path 
 export const IcoMarche = ({ taille = 24 }: P) => (<svg {...base(taille)}><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6" /></svg>);
 export const IcoSubvention = ({ taille = 24 }: P) => (<svg {...base(taille)}><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9 10.5c0-1 1.3-1.8 3-1.8s3 .8 3 1.8-1.3 1.6-3 1.6-3 .7-3 1.7 1.3 1.8 3 1.8 3-.8 3-1.8" /></svg>);
 export const IcoInnovation = ({ taille = 24 }: P) => (<svg {...base(taille)}><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z" /></svg>);
+export const IcoColonnes = ({ taille = 18 }: P) => (<svg {...base(taille)}><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="11" rx="1.5" /><rect x="17" y="4" width="4" height="7" rx="1.5" /></svg>);
+export const IcoPlume = ({ taille = 18 }: P) => (<svg {...base(taille)}><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z" /><path d="M14 6l3 3" /></svg>);
+export const IcoCalendrier = ({ taille = 18 }: P) => (<svg {...base(taille)}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>);

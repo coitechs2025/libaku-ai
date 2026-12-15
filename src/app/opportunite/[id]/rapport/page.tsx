@@ -9,7 +9,7 @@ import type { Analyse } from "../../../analyse";
 export const metadata = { title: "Rapport d'opportunité — Libaku AI" };
 
 type Opp = {
-  title: string; issuer: string | null; family: string; opp_type: string | null; countries: string[];
+  title: string; title_fr: string | null; issuer: string | null; family: string; opp_type: string | null; countries: string[];
   deadline: string | null; amount_min: number | null; amount_max: number | null; currency: string | null;
   cofinancing_pct: number | null; duration_months: number | null; is_consortium: boolean | null;
   required_documents: string[]; summary_fr: string | null; url: string;
@@ -26,7 +26,7 @@ export default async function Rapport({ params }: { params: Promise<{ id: string
 
   const { data: m } = await supabase
     .from("matches")
-    .select("id, score, explanation, organization_id, opportunities(title, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, required_documents, summary_fr, url)")
+    .select("id, score, explanation, organization_id, opportunities(title, title_fr, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, required_documents, summary_fr, url)")
     .eq("id", id)
     .maybeSingle();
   if (!m || !m.opportunities) notFound();
@@ -69,7 +69,7 @@ export default async function Rapport({ params }: { params: Promise<{ id: string
 
         <section className="rapport-titre">
           <p className="rapport-sur">{FAMILLES[o.family] ?? o.family}{o.issuer ? ` · ${o.issuer}` : ""}</p>
-          <h1>{o.title}</h1>
+          <h1>{o.title_fr ?? o.title}</h1>
           <p className="rapport-pour">Préparé pour <b>{org?.name}</b>{org?.city || org?.province ? ` — ${[org.city, org.province].filter(Boolean).join(", ")}` : ""}</p>
         </section>
 

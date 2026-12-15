@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { IcoDoc, IcoGrille, IcoProfil, IcoSignet } from "./Icones";
+import { IcoColonnes, IcoDoc, IcoGrille, IcoProfil, IcoSignet } from "./Icones";
 import { choisirOrganisation, deconnexion } from "@/app/actions";
 import { organisationActive } from "@/lib/organisation";
 
-type Page = "opportunites" | "sauvegardes" | "profil";
+type Page = "opportunites" | "sauvegardes" | "candidatures" | "profil";
 
 // Mise en page de l'espace connecte : menu lateral vert foret, selecteur
 // d'organisation (jusqu'a 3 par compte) et contenu.
@@ -43,12 +43,14 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
         <nav aria-label="Navigation principale">
           <Link href="/tableau-de-bord" className={cls("opportunites")}><IcoGrille />Opportunités</Link>
           <Link href="/tableau-de-bord?vue=sauvegardes" className={cls("sauvegardes")}><IcoSignet />Sauvegardées</Link>
+          <Link href="/candidatures" className={cls("candidatures")}><IcoColonnes />Candidatures</Link>
+          <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
           <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
           <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
         </nav>
         <div className="encart">
-          <strong>Alerte du matin</strong>
-          <div>Chaque jour à 7 h par e-mail et WhatsApp.</div>
+          <strong>Alertes e-mail et WhatsApp</strong>
+          <div>Activation avec l'adresse d'envoi libaku.com. En attendant : rappels via votre calendrier.</div>
         </div>
         <form action={deconnexion}>
           <button type="submit">Se déconnecter</button>

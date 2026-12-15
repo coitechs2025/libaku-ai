@@ -35,7 +35,7 @@ export async function collecterTout({ jusqua = Infinity } = {}) {
             source_id: source.id,
             url: el.url,
             content_hash: sha256(`${el.url}\n${el.contenu}`),
-            content: el.contenu,
+            content: el.contenu.slice(0, 50_000),
           },
           { onConflict: "content_hash", ignoreDuplicates: true }
         );

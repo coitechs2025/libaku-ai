@@ -104,7 +104,10 @@ export async function mettreAJourSuivi(formData: FormData) {
   const valeur = String(formData.get("valeur"));
 
   const maj: Record<string, unknown> = {};
-  if (champ === "status") maj.status = valeur;
+  if (champ === "status" && ["a_etudier", "en_cours", "soumis", "gagne", "perdu", "ignore"].includes(valeur)) {
+    maj.status = valeur;
+    maj.status_changed_at = new Date().toISOString();
+  }
   if (champ === "feedback") maj.feedback = valeur;
   if (champ === "favori") maj.is_favorite = valeur === "true";
   if (Object.keys(maj).length) await supabase.from("matches").update(maj).eq("id", id);

@@ -44,3 +44,21 @@ export async function telecharger(url) {
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status} sur ${url}`);
   return reponse.text();
 }
+
+// Lit le texte d'une piece jointe PDF (DAO, TdR, avis). Taille limitee a 8 Mo.
+export async function lirePdf(url, { maxCaracteres = 14_000 } = {}) {
+  const reponse = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: "application/pdf" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!reponse.ok) throw new Error(`HTTP ${reponse.status} sur ${url}`);
+  const taille = Number(reponse.headers.get("content-length") ?? 0);
+  if (taille > 8_000_000) throw new Error("PDF trop volumineux");
+  const octets = new Uint8Array(await reponse.arrayBuffer());
+  if (octets.byteLength > 8_000_000) throw new Error("PDF trop volumineux");
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(octets);
+  const { text } = await extractText(pdf, { mergePages: true });
+  const brut = Array.isArray(text) ? text.join("\n") : String(text ?? "");
+  return brut.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim().slice(0, maxCaracteres);
+}

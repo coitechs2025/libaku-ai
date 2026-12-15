@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { mettreAJourSuivi, signalerErreur } from "../../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
-import { IcoExterne, IcoRetour, IcoSignet } from "@/components/Icones";
+import { IcoCalendrier, IcoExterne, IcoPlume, IcoRetour, IcoSignet } from "@/components/Icones";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
 import { AnalyseEligibilite } from "@/components/AnalyseEligibilite";
 import { BoutonAnalyse } from "@/components/BoutonAnalyse";
@@ -22,6 +22,8 @@ type Fiche = {
   opportunities: {
     id: string;
     title: string;
+    title_fr: string | null;
+    attachments_read: number;
     issuer: string | null;
     family: string;
     opp_type: string | null;
@@ -60,7 +62,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const { data } = await supabase
     .from("matches")
     .select(
-      "id, score, explanation, is_favorite, feedback, status, missing_documents, score_details, organizations(name), opportunities(id, title, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, is_dilutive, required_documents, eligible_org_types, summary_fr, url)"
+      "id, score, explanation, is_favorite, feedback, status, missing_documents, score_details, organizations(name), opportunities(id, title, title_fr, attachments_read, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, is_dilutive, required_documents, eligible_org_types, summary_fr, url)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -102,7 +104,9 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
           <span className="discret">{[o.issuer, o.opp_type].filter(Boolean).join(" · ")}</span>
           {o.family === "innovation" && o.is_dilutive === false && <span className="puce">Sans prise de participation</span>}
         </div>
-        <h1 style={{ marginTop: 16, fontSize: "clamp(30px, 4vw, 44px)", fontWeight: 800, maxWidth: 900 }}>{o.title}</h1>
+        <h1 style={{ marginTop: 16, fontSize: "clamp(30px, 4vw, 44px)", fontWeight: 800, maxWidth: 900 }}>{o.title_fr ?? o.title}</h1>
+        {o.title_fr && o.title_fr !== o.title && <p className="discret" style={{ margin: "8px 0 0" }}>Titre d'origine : {o.title}</p>}
+        {o.attachments_read > 0 && <p className="discret" style={{ margin: "6px 0 0" }}>Fiche complétée par la lecture de {o.attachments_read} pièce{o.attachments_read > 1 ? "s" : ""} jointe{o.attachments_read > 1 ? "s" : ""} (PDF).</p>}
       </div>
 
       <div className="fiche">
@@ -191,6 +195,11 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
 
           <div className="carte" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
             <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn btn-ambre">Voir l'annonce officielle <IcoExterne /></a>
+            <Link href={`/opportunite/${f.id}/redaction`} className="btn btn-foret"><IcoPlume />Préparer ma réponse</Link>
+            {o.deadline && (
+              <a href={`/opportunite/${f.id}/calendrier`} className="btn btn-blanc"><IcoCalendrier />Ajouter à mon calendrier</a>
+            )}
+            {o.deadline && <p className="discret" style={{ margin: "-4px 0 0", fontSize: 12.5, textAlign: "center" }}>Rappels automatiques à J-14, J-7 et J-2.</p>}
             <form action={mettreAJourSuivi} style={{ display: "flex" }}>
               <input type="hidden" name="match_id" value={f.id} />
               <input type="hidden" name="champ" value="favori" />

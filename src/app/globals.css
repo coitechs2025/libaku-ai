@@ -456,3 +456,44 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 /* Logo officiel (image) */
 .logo img { max-width: 100%; height: auto; }
 .pc-marque img { max-width: 100%; height: auto !important; max-height: 38px; }
+
+/* ================= Candidatures ================= */
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cand-chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 24px; }
+.cand-chiffres > div { padding: 18px 20px; border-radius: 16px; background: var(--blanc); border: 1px solid var(--bord); display: flex; flex-direction: column; gap: 4px; }
+.cand-chiffres strong { font-family: var(--titre); font-size: 28px; color: var(--foret); }
+.cand-chiffres span { font-size: 13px; color: var(--gris); }
+.cand-alertes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+.cand-alertes ul { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cand-alertes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--bord); }
+.cand-alertes li a:first-child { flex: 1 1 60%; font-weight: 600; color: var(--encre); text-decoration: none; }
+.cand-ics { font-size: 13px; font-weight: 600; }
+.kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 14px; margin-top: 28px; overflow-x: auto; padding-bottom: 8px; }
+.kanban-col { background: var(--fond-2); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 160px; }
+.kanban-col h2 { font-size: 15px; display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
+.kanban-col h2 span { font-family: var(--corps); font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--blanc); color: var(--gris); }
+.k-gagne h2 { color: #067647; }
+.k-perdu h2 { color: var(--gris); }
+.kanban-carte { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; }
+.kanban-titre { font-weight: 600; font-size: 14.5px; line-height: 1.4; color: var(--encre); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.kanban-titre:hover { color: var(--vert); }
+.kanban-infos { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 10px; font-size: 12.5px; color: var(--texte-2); }
+.kanban-score { font-family: var(--titre); font-weight: 800; font-size: 14px; color: var(--foret); background: var(--vert-pale); padding: 2px 8px; border-radius: 8px; }
+.kanban-deplacer { display: flex; gap: 6px; margin-top: 12px; }
+.kanban-deplacer select { flex: 1; min-width: 0; min-height: 38px; font-size: 13px; }
+.kanban-deplacer .btn { min-height: 38px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 900px) {
+  .cand-chiffres { grid-template-columns: 1fr 1fr; }
+  .kanban { grid-template-columns: repeat(5, 78vw); scroll-snap-type: x mandatory; }
+  .kanban-col { scroll-snap-align: start; }
+}
+
+/* ================= Redaction & fiche de references ================= */
+.redaction-avertissement { margin: 18px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--ambre-pale); color: var(--ambre-texte); font-size: 13px; }
+.redaction-section h3 { font-size: 15px; margin: 14px 0 6px; color: var(--foret); }
+.redaction-section p { margin: 0 0 8px; }
+.btn-copier { margin-left: auto; font-family: var(--corps); font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--bord); background: #fff; color: var(--vert); }
+.btn-copier:hover { border-color: var(--vert); }
+.refs-desc { display: block; margin-top: 4px; font-size: 11.5px; color: var(--texte-2); line-height: 1.45; }
+.refs-table td { vertical-align: top; }
+@media print { .btn-copier { display: none; } }

@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Lecteur PDF (pieces jointes des annonces) charge tel quel par Node, hors bundle.
+  serverExternalPackages: ["unpdf"],
   // Hostinger publie la sortie "standalone" de Next.js : on y inclut le worker
   // pour que la tache planifiee (cron) trouve worker/run.mjs dans le dossier publie.
   outputFileTracingIncludes: {

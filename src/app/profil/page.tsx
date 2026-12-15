@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerReference } from "../actions";
@@ -124,7 +125,10 @@ export default async function Profil({
       </form>
 
       <section id="references" style={{ marginTop: 48 }}>
-        <h2 style={{ fontSize: 30 }}>Références et expériences réalisées</h2>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <h2 style={{ fontSize: 30 }}>Références et expériences réalisées</h2>
+          <Link href="/profil/references" className="btn btn-foret">Fiche de références (PDF)</Link>
+        </div>
         <p className="discret" style={{ maxWidth: 680, fontSize: 15 }}>
           Vos missions et marchés déjà exécutés. Libaku les compare à chaque annonce : une référence
           similaire augmente le score et renforce l'analyse d'éligibilité (expérience exigée par la plupart des appels).

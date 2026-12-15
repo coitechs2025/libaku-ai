@@ -14,7 +14,8 @@ Reponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec ces cles :
   "est_opportunite": boolean,            // false si la page n'est pas une opportunite ouverte
   "famille": "marche" | "subvention" | "innovation",
   "type": string|null,                   // AO, RFP, RFQ, AMI, EOI, grant, prix, accelerateur...
-  "titre": string,
+  "titre": string,                      // titre d'origine, tel qu'ecrit
+  "titre_fr": string,                    // titre en francais (traduit si la page n'est pas en francais)
   "organisme": string|null,
   "pays": string[],                      // codes ISO a 2 lettres, ex. ["CD"]
   "secteurs": string[],                  // en francais, minuscules
@@ -35,6 +36,9 @@ Reponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec ces cles :
   "langue_origine": string|null,         // fr, en...
   "resume_fr": string                    // 3 phrases maximum, en francais
 }
+Le texte peut contenir des pieces jointes apres la mention [PIECE JOINTE] (DAO, termes de reference) :
+utilise-les, en particulier pour la date limite, les montants, les criteres et les documents requis.
+Le resume_fr et le titre_fr sont toujours en francais, quelle que soit la langue de la page.
 Regle absolue : si une information n'est pas ecrite dans la page, mets null ou [] ; n'invente rien.`;
 
 async function appelerModele(texte) {
@@ -49,7 +53,7 @@ async function appelerModele(texte) {
       model: MODELE,
       max_tokens: 1500,
       system: CONSIGNE,
-      messages: [{ role: "user", content: texte.slice(0, 15_000) }],
+      messages: [{ role: "user", content: texte.slice(0, 32_000) }],
     }),
     signal: AbortSignal.timeout(90_000),
   });
@@ -90,13 +94,14 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
         const famille = ["marche", "subvention", "innovation"].includes(f.famille)
           ? f.famille
           : "marche";
-        const { error: e } = await db.from("opportunities").upsert(
-          {
+        const fiche = {
             source_id: page.source_id,
             raw_item_id: page.id,
             family: famille,
             opp_type: f.type,
             title: f.titre,
+            title_fr: f.titre_fr || null,
+            attachments_read: ((page.content ?? "").match(/\[PIECE JOINTE/g) ?? []).length,
             issuer: f.organisme,
             countries: f.pays ?? [],
             sectors: f.secteurs ?? [],
@@ -120,10 +125,13 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
             url: page.url,
             fingerprint: empreinte,
             status: deadline && new Date(deadline) < new Date() ? "clos" : "ouvert",
-          },
+        };
+        // Meme annonce relue (ex. avec ses pieces jointes) : on met a jour la fiche existante.
+        const { data: existante } = await db.from("opportunities").select("id").eq("url", page.url).limit(1).maybeSingle();
+        const { error: e } = existante
+          ? await db.from("opportunities").update({ ...fiche, fingerprint: undefined }).eq("id", existante.id)
           // Meme empreinte = meme annonce vue sur un autre site : on ne la duplique pas.
-          { onConflict: "fingerprint", ignoreDuplicates: true }
-        );
+          : await db.from("opportunities").upsert(fiche, { onConflict: "fingerprint", ignoreDuplicates: true });
         if (e) throw e;
         creees++;
       }

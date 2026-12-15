@@ -10,6 +10,7 @@ import { organisationActive } from "@/lib/organisation";
 type Opportunite = {
   id: string;
   title: string;
+  title_fr: string | null;
   issuer: string | null;
   family: "marche" | "subvention" | "innovation";
   deadline: string | null;
@@ -52,7 +53,7 @@ export default async function TableauDeBord({
   const { data, error } = await supabase
     .from("matches")
     .select(
-      "id, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
+      "id, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, title_fr, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
     )
     .eq("organization_id", membre.organization_id)
     .neq("status", "ignore")
@@ -153,7 +154,7 @@ export default async function TableauDeBord({
                   {o.family === "innovation" && o.is_dilutive === false && <span className="puce">Sans prise de participation</span>}
                   {o.family === "innovation" && o.is_dilutive === true && <span className="puce" style={{ color: "var(--urgent)", background: "var(--urgent-pale)" }}>Contre des parts</span>}
                 </div>
-                <Link href={`/opportunite/${m.id}`} className="opp-titre">{o.title}</Link>
+                <Link href={`/opportunite/${m.id}`} className="opp-titre">{o.title_fr ?? o.title}</Link>
                 {m.explanation && <p className="opp-pourquoi">Pourquoi : {m.explanation}</p>}
                 {m.missing_documents.length > 0 && (
                   <p className="opp-pourquoi urgent" style={{ fontSize: 13 }}>Pièces à vérifier : {m.missing_documents.join(", ")}</p>
