@@ -4,7 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 // Les liens recus par e-mail (confirmation, lien magique, mot de passe oublie) arrivent ici :
 // on ouvre la session puis on oriente l'utilisateur.
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  // Derriere Hostinger, request.url pointe vers le serveur interne (0.0.0.0:3000) :
+  // on reconstruit l'adresse publique a partir des en-tetes du proxy.
+  const h = request.headers;
+  const hote = h.get("x-forwarded-host") ?? h.get("host");
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
+    (hote && !hote.startsWith("0.0.0.0") && !hote.startsWith("localhost") ? `https://${hote}` : new URL(request.url).origin);
   const code = searchParams.get("code");
   const suite = searchParams.get("next");
 
