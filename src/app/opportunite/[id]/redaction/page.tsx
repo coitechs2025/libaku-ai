@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { matchVerrouille } from "@/lib/acces";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonRedaction } from "@/components/BoutonRedaction";
+import { iaDisponible, MESSAGE_IA_PAUSE } from "@/lib/ia";
 import { BoutonCopier } from "@/components/BoutonCopier";
 import type { Brouillon } from "../../../redaction";
 
@@ -19,6 +20,7 @@ export default async function Redaction({ params }: { params: Promise<{ id: stri
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
   if (await matchVerrouille(supabase, id)) redirect("/abonnement");
+  const iaActive = await iaDisponible();
 
   const { data: m } = await supabase
     .from("matches")
@@ -40,7 +42,7 @@ export default async function Redaction({ params }: { params: Promise<{ id: stri
       <div className="rapport-outils">
         <Link href={`/opportunite/${m.id}`} className="btn btn-blanc">← Retour à la fiche</Link>
         <span style={{ display: "inline-flex", gap: 10, flexWrap: "wrap" }}>
-          <BoutonRedaction matchId={m.id} relance={!!b} />
+          {iaActive ? <BoutonRedaction matchId={m.id} relance={!!b} /> : <span className="ia-pause">{MESSAGE_IA_PAUSE}</span>}
           {b && <BoutonImprimer />}
         </span>
       </div>

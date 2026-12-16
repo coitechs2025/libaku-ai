@@ -78,3 +78,19 @@ async function journaliserUsage(kind: string, model: string, u: { input_tokens?:
 // Tarifs du modele utilise, en dollars par million de tokens (a verifier sur la page Pricing d'Anthropic).
 export const TARIF_PAR_MTOK = { entree: 0.10, sortie: 0.50 };
 export const coutUsd = (entree: number, sortie: number) => (entree * TARIF_PAR_MTOK.entree + sortie * TARIF_PAR_MTOK.sortie) / 1_000_000;
+
+// Interrupteur general de l'IA (Administration). Par defaut : active.
+export const MESSAGE_IA_PAUSE = "Fonction momentanément indisponible : l'analyse et la rédaction par l'IA reviennent très bientôt. Vos quotas ne sont pas consommés.";
+export async function iaDisponible(): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !cle) return false;
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { data } = await createClient(url, cle, { auth: { persistSession: false } })
+      .from("app_settings").select("value").eq("key", "ia").maybeSingle();
+    return (data?.value as { actif?: boolean } | null)?.actif !== false;
+  } catch {
+    return true;
+  }
+}

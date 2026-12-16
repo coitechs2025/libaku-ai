@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
-import { appelerOutil, modeleIA } from "@/lib/ia";
+import { appelerOutil, iaDisponible, MESSAGE_IA_PAUSE, modeleIA } from "@/lib/ia";
 
 export type Brouillon = {
   objet: string;
@@ -49,6 +49,7 @@ export async function genererBrouillon(matchId: string): Promise<{ erreur?: stri
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { erreur: "Session expirée, reconnectez-vous." };
+  if (!(await iaDisponible())) return { erreur: MESSAGE_IA_PAUSE };
 
   const { data: m } = await supabase
     .from("matches")

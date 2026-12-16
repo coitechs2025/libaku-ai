@@ -8,6 +8,7 @@ import { IcoCalendrier, IcoExterne, IcoPlume, IcoRetour, IcoSignet } from "@/com
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
 import { AnalyseEligibilite } from "@/components/AnalyseEligibilite";
 import { BoutonAnalyse } from "@/components/BoutonAnalyse";
+import { iaDisponible, MESSAGE_IA_PAUSE } from "@/lib/ia";
 import type { Analyse } from "../../analyse";
 
 type Fiche = {
@@ -60,6 +61,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
   if (await matchVerrouille(supabase, id)) redirect("/abonnement");
+  const iaActive = await iaDisponible();
 
   const { data } = await supabase
     .from("matches")
@@ -137,7 +139,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {analyse && <Link href={`/opportunite/${f.id}/rapport`} className="btn btn-foret">Voir le rapport</Link>}
-                <BoutonAnalyse matchId={f.id} relance={!!analyse} />
+                {iaActive ? <BoutonAnalyse matchId={f.id} relance={!!analyse} /> : <p className="ia-pause">{MESSAGE_IA_PAUSE}</p>}
               </div>
             </div>
             {analyse && <div style={{ marginTop: 20 }}><AnalyseEligibilite a={analyse} /></div>}

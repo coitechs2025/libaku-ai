@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
-import { appelerOutil, modeleIA } from "@/lib/ia";
+import { appelerOutil, iaDisponible, MESSAGE_IA_PAUSE, modeleIA } from "@/lib/ia";
 
 export type Critere = { critere: string; exigence: string; statut: "conforme" | "non_conforme" | "a_verifier"; commentaire: string };
 export type Analyse = {
@@ -74,6 +74,7 @@ export async function analyserEligibilite(matchId: string): Promise<{ erreur?: s
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { erreur: "Session expirée, reconnectez-vous." };
+  if (!(await iaDisponible())) return { erreur: MESSAGE_IA_PAUSE };
 
   // La RLS garantit que l'utilisateur appartient bien a l'organisation de cette correspondance.
   const { data: m } = await supabase

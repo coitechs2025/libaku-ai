@@ -105,6 +105,9 @@ const enDate = (v) => {
 
 export async function extraireLot({ jusqua = Infinity } = {}) {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY manquante");
+  // Interrupteur de l'Administration : IA en pause -> aucune lecture, les pages restent en attente.
+  const { data: reglage } = await db.from("app_settings").select("value").eq("key", "ia").maybeSingle();
+  if (reglage?.value?.actif === false) { console.log("IA en pause (Administration) : extraction reportee"); return 0; }
 
   const minuit = new Date(); minuit.setUTCHours(0, 0, 0, 0);
   const { count: dejaLues } = await db.from("raw_items").select("id", { count: "exact", head: true }).gte("processed_at", minuit.toISOString());

@@ -569,3 +569,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 .rapport-destinataire { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 14px; border-radius: 10px; background: #f2f5fa; }
 .rapport-destinataire img { height: 40px; width: auto; max-width: 110px; object-fit: contain; background: #fff; border-radius: 6px; padding: 3px; }
 .rapport-destinataire .rapport-pour { margin: 0; }
+.ia-pause { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--ambre-pale); color: var(--ambre-texte); font-size: 14px; line-height: 1.5; max-width: 520px; }
+.ia-interrupteur { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-left: 4px solid #067647; }
+.ia-interrupteur.off { border-left-color: var(--ambre); }

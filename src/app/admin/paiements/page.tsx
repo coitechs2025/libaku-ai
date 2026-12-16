@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { estAdminPlateforme } from "@/lib/acces";
 import { formule } from "@/lib/formules";
 import { clientAdmin, montantRecuDuSms, OPERATEURS, tauxCdf } from "@/lib/paiements";
-import { enregistrerTaux, rejeterDemande, validerDemande } from "../../paiement";
+import { basculerIA, enregistrerTaux, rejeterDemande, validerDemande } from "../../paiement";
+import { iaDisponible } from "@/lib/ia";
 
 export const metadata = { title: "Administration des paiements — Libaku AI" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function AdminPaiements() {
   if (!(await estAdminPlateforme(supabase, user.id))) redirect("/tableau-de-bord");
 
   const admin = clientAdmin();
+  const iaActive = await iaDisponible();
   const [{ data: attente }, { data: traitees }, { data: sms }, { data: jeton }, taux, { data: orgs }] = await Promise.all([
     admin.from("payment_requests").select("*, organizations(name)").eq("status", "en_attente").order("created_at"),
     admin.from("payment_requests").select("*, organizations(name)").neq("status", "en_attente").order("validated_at", { ascending: false }).limit(15),
@@ -36,6 +38,20 @@ export default async function AdminPaiements() {
     <CoquilleApp actif="admin">
       <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Administration</h1>
       <p className="discret" style={{ marginTop: 8 }}>Visible uniquement par les administrateurs de CO ITECH SOLUTIONS.</p>
+      <section className={`carte ia-interrupteur ${iaActive ? "on" : "off"}`} style={{ marginTop: 24 }}>
+        <div>
+          <strong>Intelligence artificielle : {iaActive ? "activée" : "en pause"}</strong>
+          <p className="discret" style={{ margin: "4px 0 0", fontSize: 14 }}>
+            {iaActive
+              ? "Analyse d'éligibilité, premier jet et lecture des nouvelles annonces fonctionnent."
+              : "Boutons d'analyse et de rédaction remplacés par un message ; aucune annonce lue par l'IA ; aucun quota consommé. Les pages collectées restent en attente."}
+          </p>
+        </div>
+        <form action={basculerIA}>
+          <input type="hidden" name="actif" value={iaActive ? "0" : "1"} />
+          <button className={iaActive ? "btn btn-blanc" : "btn btn-foret"}>{iaActive ? "Mettre l'IA en pause" : "Réactiver l'IA"}</button>
+        </form>
+      </section>
       <ConsommationIA />
       <h2 style={{ fontSize: 26, marginTop: 40 }}>Paiements des abonnés</h2>
       <p className="discret" style={{ marginTop: 8 }}>Les paiements confirmés par SMS s'activent seuls. Ceux qui restent ici attendent votre vérification.</p>

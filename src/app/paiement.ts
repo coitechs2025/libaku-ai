@@ -112,3 +112,11 @@ export async function enregistrerSoldeIA(formData: FormData) {
   await clientAdmin().from("app_settings").upsert({ key: "solde_ia", value: { montant, date: new Date().toISOString() }, updated_at: new Date().toISOString() });
   revalidatePath("/admin/paiements");
 }
+
+// Interrupteur general de l'IA (analyse, redaction, lecture des annonces).
+export async function basculerIA(formData: FormData) {
+  await exigerAdmin();
+  const actif = String(formData.get("actif")) === "1";
+  await clientAdmin().from("app_settings").upsert({ key: "ia", value: { actif }, updated_at: new Date().toISOString() });
+  revalidatePath("/", "layout");
+}
