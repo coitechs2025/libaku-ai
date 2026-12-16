@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
+import { AmbianceOpportunites } from "@/components/AmbianceOpportunites";
 
 type Profil = "organisation" | "consultant";
 
@@ -68,12 +69,18 @@ function FormulaireInscription() {
     }
     // Adresse deja inscrite : Supabase repond "succes" sans envoyer d'e-mail (identities vide).
     if (data.user && (data.user.identities ?? []).length === 0) { setEtat("existe"); return; }
+    if (data.user && (data.user.identities ?? []).length === 0) {
+      setEtat("erreur");
+      setMessage("Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez « Mot de passe oublié » si vous ne vous en souvenez plus.");
+      return;
+    }
     if (data.session) router.push(`/demarrage?profil=${profil}`);
     else { setEtat("confirmer"); setAttente(60); }
   }
 
   return (
     <main className="acces">
+      <AmbianceOpportunites />
       <SceneAnimee className="scene" intensite={0.7} />
       <div className="contenu"><Logo /></div>
       <div className={profil === null ? "acces-boite large" : "acces-boite"}>
@@ -90,8 +97,8 @@ function FormulaireInscription() {
               </button>
               <button type="button" className="choix-carte" onClick={() => setProfil("consultant")}>
                 <span className="choix-icone" aria-hidden="true">👤</span>
-                <b>Une personne privée</b>
-                <span>Consultant indépendant, expert national ou international.</span>
+                <b>Un consultant indépendant</b>
+                <span>Expert individuel, national ou international.</span>
                 <small>Missions de consultance individuelle adaptées à votre CV.</small>
               </button>
             </div>
@@ -155,7 +162,7 @@ function FormulaireInscription() {
               <div className="champ"><label htmlFor="confirmation">Confirmer</label><input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="new-password" /></div>
             </div>
             <button className="btn btn-ambre" disabled={etat === "envoi"}>{etat === "envoi" ? "Création…" : "Créer mon compte"}</button>
-            {etat === "erreur" && <p className="erreur" style={{ margin: 0 }}>{message}</p>}
+            {etat === "erreur" && <p className="erreur" style={{ margin: 0 }}>{message}{message.startsWith("Un compte existe") && <> <Link href="/mot-de-passe-oublie">Mot de passe oublié</Link></>}</p>}
             <p className="discret" style={{ margin: 0, textAlign: "center" }}>Déjà inscrit ? <Link href="/connexion">Se connecter</Link></p>
           </form>
         )}
