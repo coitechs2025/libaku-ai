@@ -57,10 +57,6 @@ export default async function Rapport({ params }: { params: Promise<{ id: string
           <div className="rapport-marques">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/marque/libaku-logo.webp" alt="Libaku AI" className="rapport-logo-libaku" />
-            {org?.logo_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={org.logo_url} alt={`Logo ${org.name}`} className="rapport-logo-org" />
-            )}
           </div>
           <div className="rapport-meta">
             <span>RAPPORT D'OPPORTUNITÉ</span>
@@ -72,7 +68,17 @@ export default async function Rapport({ params }: { params: Promise<{ id: string
         <section className="rapport-titre">
           <p className="rapport-sur">{FAMILLES[o.family] ?? o.family}{o.issuer ? ` · ${o.issuer}` : ""}</p>
           <h1>{o.title_fr ?? o.title}</h1>
-          <p className="rapport-pour">Préparé pour <b>{org?.name}</b>{org?.city || org?.province ? ` — ${[org.city, org.province].filter(Boolean).join(", ")}` : ""}</p>
+          <div className="rapport-client">
+            {org?.logo_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={org.logo_url} alt={`Logo ${org.name}`} />
+            )}
+            <div>
+              <span className="rapport-etiquette-claire">Préparé pour</span>
+              <b>{org?.name}</b>
+              {(org?.city || org?.province) && <small>{[org?.city, org?.province].filter(Boolean).join(", ")}</small>}
+            </div>
+          </div>
         </section>
 
         <section className="rapport-decision">
