@@ -121,6 +121,8 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
 
   let creees = 0;
   const file = [...pages];
+  // Compte IA refuse (cle invalide, compte suspendu) : on s'arrete et on laisse les pages en attente.
+  let iaRefusee = false;
   const traiter = async (page) => {
     try {
     const f = await appelerModele(page.content ?? "");
@@ -178,6 +180,11 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
       .update({ processed_at: new Date().toISOString(), process_error: null })
       .eq("id", page.id);
   } catch (e) {
+    if (/^API 40[13]\b/.test(String(e.message))) {
+      iaRefusee = true;
+      console.error(`IA refusee (${String(e.message).slice(0, 80)}) : pages laissees en attente`);
+      return;
+    }
     console.error(`Extraction echouee pour ${page.url} : ${e.message}`);
     await db
       .from("raw_items")
@@ -188,7 +195,7 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
   };
   // Une lecture IA prend 5 a 15 s : on n'en lance plus une fois le budget presque ecoule.
   const travailleur = async () => {
-    while (file.length && Date.now() < jusqua - 15_000) await traiter(file.shift());
+    while (!iaRefusee && file.length && Date.now() < jusqua - 15_000) await traiter(file.shift());
   };
   await Promise.all(Array.from({ length: PARALLELE }, travailleur));
   return creees;
