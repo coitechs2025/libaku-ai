@@ -26,6 +26,28 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
       <aside className="barre">
         <Logo href="/tableau-de-bord" />
 
+
+        <nav aria-label="Navigation principale">
+          <Link href="/tableau-de-bord" className={cls("opportunites")}><IcoGrille />Opportunités</Link>
+          <Link href="/tableau-de-bord?vue=sauvegardes" className={cls("sauvegardes")}><IcoSignet />Sauvegardées</Link>
+          <Link href="/candidatures" className={cls("candidatures")}><IcoColonnes />Candidatures</Link>
+          <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
+          <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
+          <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
+          <Link href="/abonnement" className={cls("abonnement")}><IcoDoc />Abonnement{acces?.mode === "essai" && <span className="pastille-alerte">à activer</span>}</Link>
+          {admin && <Link href="/admin/paiements" className={cls("admin")}><IcoColonnes />Administration</Link>}
+        </nav>
+        <div className="encart">
+          <strong>Alertes e-mail et WhatsApp</strong>
+          <div>Activation avec l'adresse d'envoi libaku.com. En attendant : rappels via votre calendrier.</div>
+        </div>
+        <form action={deconnexion}>
+          <button type="submit">Se déconnecter</button>
+        </form>
+      </aside>
+      <main className="principal">
+        {/* Espace de l'organisation : en haut a droite, separe du logo Libaku AI (menu de gauche). */}
+        <div className="barre-org">
         {active && (
           <details className="orgs">
             <summary>
@@ -47,26 +69,9 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
             </div>
           </details>
         )}
-
-        <nav aria-label="Navigation principale">
-          <Link href="/tableau-de-bord" className={cls("opportunites")}><IcoGrille />Opportunités</Link>
-          <Link href="/tableau-de-bord?vue=sauvegardes" className={cls("sauvegardes")}><IcoSignet />Sauvegardées</Link>
-          <Link href="/candidatures" className={cls("candidatures")}><IcoColonnes />Candidatures</Link>
-          <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
-          <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
-          <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
-          <Link href="/abonnement" className={cls("abonnement")}><IcoDoc />Abonnement{acces?.mode === "essai" && <span className="pastille-alerte">à activer</span>}</Link>
-          {admin && <Link href="/admin/paiements" className={cls("admin")}><IcoColonnes />Administration</Link>}
-        </nav>
-        <div className="encart">
-          <strong>Alertes e-mail et WhatsApp</strong>
-          <div>Activation avec l'adresse d'envoi libaku.com. En attendant : rappels via votre calendrier.</div>
         </div>
-        <form action={deconnexion}>
-          <button type="submit">Se déconnecter</button>
-        </form>
-      </aside>
-      <main className="principal">{children}</main>
+        {children}
+      </main>
     </div>
   );
 }
