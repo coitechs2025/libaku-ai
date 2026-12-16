@@ -41,6 +41,7 @@ export async function appelerOutil<T>(p: {
   if (!reponse.ok) {
     const detail = await reponse.text().catch(() => "");
     console.error(`[ia] ${p.outil} : HTTP ${reponse.status} ${detail.slice(0, 500)}`);
+    if (reponse.status === 401) return { erreur: "Le service d'IA est momentanément indisponible (clé de la plateforme à renouveler). L'équipe Libaku a été alertée." };
     if (reponse.status === 400 && /credit|billing/i.test(detail)) return { erreur: "Crédit IA épuisé : rechargez le compte Anthropic de la plateforme." };
     if (reponse.status === 429 || reponse.status === 529) return { erreur: "Le service d'IA est très sollicité. Réessayez dans une minute." };
     return { erreur: `Le service d'IA a refusé la demande (code ${reponse.status}).` };

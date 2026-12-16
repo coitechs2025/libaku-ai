@@ -37,8 +37,13 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   if (!user && !PUBLIC_PATHS.includes(path)) {
+    // Une seule porte d'entree : le formulaire de connexion de la page d'accueil.
     const url = request.nextUrl.clone();
-    url.pathname = "/connexion";
+    url.pathname = "/";
+    url.search = "";
+    url.searchParams.set("connexion", "1");
+    url.searchParams.set("suite", path + request.nextUrl.search);
+    url.hash = "connexion";
     return NextResponse.redirect(url);
   }
 

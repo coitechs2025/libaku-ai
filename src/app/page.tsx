@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
-import { Logo, LogoImage } from "@/components/Logo";
+import { Logo } from "@/components/Logo";
 import { GlobeHero } from "@/components/accueil/GlobeHero";
 import { Compteur } from "@/components/accueil/Compteur";
 import { ConnexionRapide } from "@/components/accueil/ConnexionRapide";
@@ -71,7 +71,8 @@ const NAV = [
   { href: "/tarifs", t: "Tarifs" },
 ];
 
-export default async function Accueil() {
+export default async function Accueil({ searchParams }: { searchParams: Promise<{ connexion?: string; suite?: string }> }) {
+  const { connexion, suite } = await searchParams;
   const supabase = await createClient();
   const [c, { data: { user } }] = await Promise.all([chiffres(), supabase.auth.getUser()]);
   const prenom = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? null;
@@ -106,13 +107,13 @@ export default async function Accueil() {
             {NAV.map((n) => <a key={n.href} href={n.href}>{n.t}</a>)}
           </nav>
           <div className="lk-nav-actions">
-            <Link href="/connexion" className="lk-lien-connexion">Connexion</Link>
+            <a href="#connexion" className="lk-lien-connexion">Connexion</a>
             <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer</Link>
             <details className="lk-menu">
               <summary aria-label="Ouvrir le menu"><span /><span /><span /></summary>
               <div className="lk-menu-panneau">
                 {NAV.map((n) => <a key={n.href} href={n.href}>{n.t}</a>)}
-                <Link href="/connexion">Connexion</Link>
+                <a href="#connexion">Connexion</a>
                 <Link href="/inscription" className="lk-btn lk-btn-primaire">Commencer</Link>
               </div>
             </details>
@@ -126,7 +127,6 @@ export default async function Accueil() {
           <div className="lk-grille-fond" aria-hidden="true" />
           <div className="lk-hero-interieur">
             <div className="lk-hero-texte">
-              <div className="lk-hero-marque"><LogoImage hauteur={92} complet /></div>
               <p className="lk-badge"><span className="lk-badge-point" />AI-Powered Global Opportunities Intelligence</p>
               <h1>Les opportunités mondiales, <span className="lk-degrade">désormais à votre portée.</span></h1>
               <p className="lk-chapo">
@@ -143,7 +143,7 @@ export default async function Accueil() {
               <p className="lk-signature">Un produit de <b>{EDITEUR}</b></p>
             </div>
             <GlobeHero>
-              <ConnexionRapide connecte={!!user} nom={prenom} />
+              <ConnexionRapide connecte={!!user} nom={prenom} suite={suite} focus={connexion === "1"} />
             </GlobeHero>
           </div>
         </section>
@@ -277,7 +277,7 @@ export default async function Accueil() {
           <p>Créez votre compte, décrivez votre organisation, et laissez LIBAKU AI faire la veille.</p>
           <div className="lk-appels">
             <Link href="/inscription" className="lk-btn lk-btn-primaire">Commencer</Link>
-            <Link href="/connexion" className="lk-btn lk-btn-verre">Connexion</Link>
+            <a href="#connexion" className="lk-btn lk-btn-verre">Connexion</a>
           </div>
         </section>
       </main>
