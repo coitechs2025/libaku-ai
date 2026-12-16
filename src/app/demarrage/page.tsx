@@ -11,7 +11,7 @@ export const metadata = { title: "Votre profil — Libaku AI" };
 
 // Etape 2 apres la creation du compte d'acces : choix du type de profil, puis le parcours adapte.
 export default async function Demarrage({ searchParams }: { searchParams: Promise<{ profil?: string }> }) {
-  const { profil } = await searchParams;
+  const { profil: profilDemande } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
@@ -19,7 +19,9 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
   const { liste } = await organisationActive();
   if (liste.length >= 3) redirect("/tableau-de-bord?limite=1");
 
-  const meta = (user.user_metadata ?? {}) as { org_name?: string; full_name?: string };
+  const meta = (user.user_metadata ?? {}) as { org_name?: string; full_name?: string; profil_type?: string };
+  // Le type choisi a l'inscription s'applique au premier profil (y compris apres le lien de confirmation).
+  const profil = profilDemande ?? (liste.length === 0 ? meta.profil_type : undefined);
 
   if (profil === "consultant") {
     return <ParcoursConsultant nomInitial={meta.full_name ?? ""} emailInitial={user.email ?? ""} dejaInscrit={liste.length} />;

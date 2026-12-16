@@ -636,3 +636,8 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
 .principal .carte { padding: 28px; }
 .principal section + section { margin-top: 56px; }
 .opp { margin-bottom: 4px; }
+
+/* Choix du profil a l'inscription */
+.inscription-choix { margin-top: 8px; }
+.inscription-choix .choix-carte { cursor: pointer; font: inherit; border: 2px solid var(--ligne, #e3e8ef); }
+.lien-retour { background: none; border: 0; padding: 0; font: inherit; color: var(--ambre); text-decoration: underline; cursor: pointer; }
