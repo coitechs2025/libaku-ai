@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { matchVerrouille } from "@/lib/acces";
 import { mettreAJourSuivi, signalerErreur } from "../../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { IcoCalendrier, IcoExterne, IcoPlume, IcoRetour, IcoSignet } from "@/components/Icones";
@@ -17,7 +18,7 @@ type Fiche = {
   feedback: string | null;
   status: string;
   missing_documents: string[];
-  score_details: { pertinence: number; eligibilite: number; faisabilite: number } | null;
+  score_details: { methode?: string; pertinence: number; experience?: number; eligibilite: number; faisabilite: number } | null;
   organizations: { name: string } | null;
   opportunities: {
     id: string;
@@ -58,6 +59,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
+  if (await matchVerrouille(supabase, id)) redirect("/abonnement");
 
   const { data } = await supabase
     .from("matches")
@@ -80,13 +82,18 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const somme = montant(o.amount_min, o.amount_max, o.currency);
   const manquantes = f.missing_documents.map(sansAccent);
   const d = f.score_details;
-  const jauges: [string, number, number][] = d
+  const jauges: [string, number, number][] = !d ? [] : d.methode === "tfidf-v2"
     ? [
+        ["Pertinence thématique", d.pertinence, 45],
+        ["Expérience prouvée (références)", d.experience ?? 0, 25],
+        ["Éligibilité (pays, type, pièces)", d.eligibilite, 20],
+        ["Faisabilité (délai, montant)", d.faisabilite, 10],
+      ]
+    : [
         ["Secteur et mots-clés", d.pertinence, 45],
         ["Éligibilité", d.eligibilite, 35],
         ["Faisabilité (montant, délai)", d.faisabilite, 20],
-      ]
-    : [];
+      ];
 
   const champ = (libelle: string, valeur: string | null) => (
     <div><span>{libelle}</span><strong>{valeur ?? "Non précisé"}</strong></div>
@@ -191,6 +198,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
               </div>
             )}
             {f.explanation && <p style={{ margin: "20px 0 0", fontSize: 14, lineHeight: 1.6, color: "var(--menthe)" }}>Pourquoi : {f.explanation}</p>}
+            <Link href="/methode-score" style={{ display: "inline-block", marginTop: 12, fontSize: 13, color: "var(--ambre)" }}>Comment ce score est calculé</Link>
           </div>
 
           <div className="carte" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>

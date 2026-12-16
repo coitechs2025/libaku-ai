@@ -1,5 +1,7 @@
 "use server";
 
+import { clientAdmin as clientAdminPaiements } from "@/lib/paiements";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -243,6 +245,21 @@ export async function creerEntrepriseComplete(p: ProfilComplet): Promise<{ erreu
   if (refs.length) {
     const { error: e4 } = await supabase.from("org_experiences").insert(refs);
     if (e4) return { erreur: e4.message };
+  }
+
+  // Organisations des administrateurs de la plateforme (CO ITECH SOLUTIONS) : sans paiement.
+  const { data: { user: createur } } = await supabase.auth.getUser();
+  const admin = clientAdminPaiements();
+  if (createur) {
+    const { data: estAdmin } = await admin.from("platform_admins").select("user_id").eq("user_id", createur.id).maybeSingle();
+    if (estAdmin) await admin.from("organizations").update({ billing_exempt: true, plan: "pilote" }).eq("id", orgId as string);
+  }
+  // Premiere collecte immediate : les opportunites deja connues sont notees pour ce profil.
+  try {
+    const { scorerOrganisation } = await import("../../worker/score.mjs");
+    await scorerOrganisation(orgId as string);
+  } catch (e) {
+    console.error("Premiere collecte impossible :", (e as Error).message);
   }
 
   (await cookies()).set(COOKIE_ORG, orgId as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });

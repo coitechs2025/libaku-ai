@@ -48,14 +48,15 @@ export default function Tarifs() {
               ) : f.code === "cabinet" ? (
                 <a href={mailto("LIBAKU AI - formule Cabinet")} className="lk-btn lk-btn-verre">Nous contacter</a>
               ) : (
-                <a href={mailto(`LIBAKU AI - activation de la formule ${f.nom}`)} className="lk-btn lk-btn-primaire">Demander l'activation</a>
+                <Link href="/abonnement" className="lk-btn lk-btn-primaire">Activer {f.nom}</Link>
               )}
             </article>
           ))}
         </div>
 
         <div className="lk-tarifs-notes">
-          <p><b>Paiement</b> — Mobile Money (M-Pesa, Orange Money, Airtel Money) ou virement. Le paiement en ligne arrive bientôt ; en attendant, l'activation se fait sur demande par e-mail.</p>
+          <p><b>Paiement</b> — M-Pesa, Airtel Money ou Orange Money, en USD. Après votre paiement, déclarez la référence de transaction depuis la page Abonnement de votre espace : le compte est débloqué dès la confirmation.</p>
+          <p><b>Essai gratuit</b> — À l'inscription, Libaku réalise une première collecte d'opportunités pour votre organisation. Les opportunités trouvées ensuite sont réservées aux abonnés.</p>
           <p><b>Quotas</b> — Les compteurs d'analyses et de premiers jets repartent à zéro le 1<sup>er</sup> de chaque mois. Un compte peut gérer jusqu'à 3 organisations.</p>
           <p><b>Montage de dossier</b> — Besoin d'aller plus loin ? L'équipe de C&amp;O ITECH SOLUTIONS peut monter votre dossier avec vous. <a href={mailto("LIBAKU AI - accompagnement au montage de dossier")}>Écrivez-nous</a>.</p>
         </div>

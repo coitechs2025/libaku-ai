@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
+import { appelerOutil, modeleIA } from "@/lib/ia";
 
 export type Critere = { critere: string; exigence: string; statut: "conforme" | "non_conforme" | "a_verifier"; commentaire: string };
 export type Analyse = {
@@ -31,35 +32,41 @@ Réalise une ANALYSE PRÉLIMINAIRE D'ÉLIGIBILITÉ, en français, factuelle et p
 - Les références comptent comme expérience similaire seulement si leur objet est réellement proche.
 - Sois concret : le dirigeant doit pouvoir décider en deux minutes s'il répond ou non.
 
-Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de cette forme :
-{
-  "verdict": "eligible" | "partiel" | "non_eligible" | "a_verifier",
-  "score_eligibilite": entier 0-100,
-  "synthese": "2 à 3 phrases",
-  "criteres": [{"critere": "...", "exigence": "ce que demande l'annonce", "statut": "conforme" | "non_conforme" | "a_verifier", "commentaire": "..."}],
-  "forces": ["..."],
-  "faiblesses": ["..."],
-  "pieces_manquantes": ["..."],
-  "recommandation": "go" | "go_sous_conditions" | "no_go",
-  "justification_recommandation": "2 phrases",
-  "actions": [{"action": "...", "echeance": "ex. J-10 avant la date limite"}],
-  "partenariat": "piste de consortium ou de sous-traitance si utile, sinon chaîne vide"
-}
+Remplis l'outil "enregistrer_analyse" avec ton analyse.
 Entre 4 et 8 critères (pays, type d'organisation, domaine, expérience similaire, capacité financière, pièces administratives, délai…).`;
 
-function extraireJson(texte: string): Analyse | null {
-  const debut = texte.indexOf("{");
-  const fin = texte.lastIndexOf("}");
-  if (debut < 0 || fin < debut) return null;
-  try {
-    const a = JSON.parse(texte.slice(debut, fin + 1));
-    if (!["eligible", "partiel", "non_eligible", "a_verifier"].includes(a.verdict)) return null;
-    a.score_eligibilite = Math.max(0, Math.min(100, Math.round(Number(a.score_eligibilite) || 0)));
-    for (const k of ["criteres", "forces", "faiblesses", "pieces_manquantes", "actions"]) if (!Array.isArray(a[k])) a[k] = [];
-    return a as Analyse;
-  } catch {
-    return null;
-  }
+const TXT = { type: "string" };
+const LISTE = { type: "array", items: { type: "string" } };
+const SCHEMA_ANALYSE = {
+  type: "object",
+  properties: {
+    verdict: { type: "string", enum: ["eligible", "partiel", "non_eligible", "a_verifier"] },
+    score_eligibilite: { type: "integer", minimum: 0, maximum: 100 },
+    synthese: TXT,
+    criteres: {
+      type: "array", minItems: 3, maxItems: 8,
+      items: {
+        type: "object",
+        properties: { critere: TXT, exigence: TXT, statut: { type: "string", enum: ["conforme", "non_conforme", "a_verifier"] }, commentaire: TXT },
+        required: ["critere", "exigence", "statut", "commentaire"],
+      },
+    },
+    forces: LISTE,
+    faiblesses: LISTE,
+    pieces_manquantes: LISTE,
+    recommandation: { type: "string", enum: ["go", "go_sous_conditions", "no_go"] },
+    justification_recommandation: TXT,
+    actions: { type: "array", items: { type: "object", properties: { action: TXT, echeance: TXT }, required: ["action", "echeance"] } },
+    partenariat: TXT,
+  },
+  required: ["verdict", "score_eligibilite", "synthese", "criteres", "forces", "faiblesses", "pieces_manquantes", "recommandation", "justification_recommandation", "actions", "partenariat"],
+};
+
+function normaliserAnalyse(a: Analyse): Analyse {
+  a.score_eligibilite = Math.max(0, Math.min(100, Math.round(Number(a.score_eligibilite) || 0)));
+  for (const k of ["criteres", "forces", "faiblesses", "pieces_manquantes", "actions"] as const) if (!Array.isArray(a[k])) (a as Record<string, unknown>)[k] = [];
+  a.partenariat = a.partenariat ?? "";
+  return a;
 }
 
 // Lance (ou relance) l'analyse preliminaire d'eligibilite pour une correspondance.
@@ -111,23 +118,18 @@ export async function analyserEligibilite(matchId: string): Promise<{ erreur?: s
     organisation: { ...org, references: refs ?? [], registre_legal: pieces },
   });
 
-  const modele = process.env.LLM_MODEL || "claude-haiku-5-5";
-  let reponse: Response;
-  try {
-    reponse = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cleIA, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: modele, max_tokens: 2500, system: CONSIGNE, messages: [{ role: "user", content: message }] }),
-      signal: AbortSignal.timeout(90_000),
-    });
-  } catch {
-    return { erreur: "Le service d'analyse ne répond pas. Réessayez dans un instant." };
-  }
-  if (!reponse.ok) return { erreur: `Analyse impossible (code ${reponse.status}).` };
-  const corps = await reponse.json();
-  const texte = (corps.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
-  const analyse = extraireJson(texte);
-  if (!analyse) return { erreur: "L'analyse reçue est incomplète. Relancez-la." };
+  const modele = modeleIA();
+  const r = await appelerOutil<Analyse>({
+    systeme: CONSIGNE,
+    message,
+    outil: "enregistrer_analyse",
+    description: "Enregistre l'analyse préliminaire d'éligibilité de l'organisation pour cette opportunité.",
+    schema: SCHEMA_ANALYSE,
+    maxTokens: 6000,
+    delaiMs: 100_000,
+  });
+  if ("erreur" in r) return { erreur: r.erreur };
+  const analyse = normaliserAnalyse(r.donnees);
 
   const { error } = await admin.from("match_analyses").upsert({
     match_id: m.id,

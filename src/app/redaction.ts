@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
+import { appelerOutil, modeleIA } from "@/lib/ia";
 
 export type Brouillon = {
   objet: string;
@@ -15,16 +16,13 @@ export type Brouillon = {
 
 const CONSIGNE = `Tu es l'assistant de redaction de Libaku AI. Tu prepares un PREMIER JET de reponse a une
 opportunite (appel d'offres, appel a projets, subvention) pour l'organisation decrite, en francais professionnel.
-Reponds UNIQUEMENT par un objet JSON valide, sans texte autour :
-{
-  "objet": string,                       // objet de la lettre de soumission
-  "lettre_soumission": string,           // lettre complete, paragraphes separes par \\n\\n, signee au nom de l'organisation
-  "note_methodologique": [ { "titre": string, "contenu": string } ],  // 5 a 7 sections : comprehension du besoin,
-                                         // approche et methodologie, organisation de l'equipe, planning indicatif,
-                                         // livrables, gestion des risques et qualite (paragraphes separes par \\n\\n)
-  "references_similaires": [ { "titre": string, "client": string, "annee": string, "montant": string, "pertinence": string } ],
-  "points_a_completer": string[]         // ce que l'organisation doit fournir ou verifier avant depot
-}
+Remplis l'outil "enregistrer_brouillon" :
+- objet : objet de la lettre de soumission
+- lettre_soumission : lettre complete, paragraphes separes par une ligne vide, signee au nom de l'organisation
+- note_methodologique : 5 a 7 sections (comprehension du besoin, approche et methodologie, organisation de
+  l'equipe, planning indicatif, livrables, gestion des risques et qualite), paragraphes separes par une ligne vide
+- references_similaires : 6 au maximum
+- points_a_completer : ce que l'organisation doit fournir ou verifier avant depot
 Regles absolues :
 - N'invente AUCUN fait : ni chiffre, ni nom de personne, ni diplome, ni certification, ni reference, ni prix.
   Si une information manque, ecris un espace reserve entre crochets, ex. [A COMPLETER : nom du chef de mission].
@@ -33,20 +31,18 @@ Regles absolues :
 - Le planning reste indicatif et cale sur la duree de l'annonce si elle est connue.
 - Ton sobre et concret, adapte aux bailleurs et acheteurs publics. Pas de superlatifs creux.`;
 
-function extraireJson(texte: string): Brouillon | null {
-  const debut = texte.indexOf("{");
-  const fin = texte.lastIndexOf("}");
-  if (debut < 0 || fin < debut) return null;
-  try {
-    const b = JSON.parse(texte.slice(debut, fin + 1));
-    if (typeof b.lettre_soumission !== "string") return null;
-    for (const k of ["note_methodologique", "references_similaires", "points_a_completer"]) if (!Array.isArray(b[k])) b[k] = [];
-    b.objet = typeof b.objet === "string" ? b.objet : "";
-    return b as Brouillon;
-  } catch {
-    return null;
-  }
-}
+const T = { type: "string" };
+const SCHEMA_BROUILLON = {
+  type: "object",
+  properties: {
+    objet: T,
+    lettre_soumission: T,
+    note_methodologique: { type: "array", minItems: 3, maxItems: 8, items: { type: "object", properties: { titre: T, contenu: T }, required: ["titre", "contenu"] } },
+    references_similaires: { type: "array", maxItems: 6, items: { type: "object", properties: { titre: T, client: T, annee: T, montant: T, pertinence: T }, required: ["titre", "client", "annee", "montant", "pertinence"] } },
+    points_a_completer: { type: "array", items: T },
+  },
+  required: ["objet", "lettre_soumission", "note_methodologique", "references_similaires", "points_a_completer"],
+};
 
 // Genere (ou regenere) le premier jet de reponse pour une correspondance.
 export async function genererBrouillon(matchId: string): Promise<{ erreur?: string }> {
@@ -93,23 +89,19 @@ export async function genererBrouillon(matchId: string): Promise<{ erreur?: stri
     analyse_eligibilite: ana?.analysis ?? null,
   });
 
-  const modele = process.env.LLM_MODEL || "claude-haiku-5-5";
-  let reponse: Response;
-  try {
-    reponse = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": cleIA, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: modele, max_tokens: 5000, system: CONSIGNE, messages: [{ role: "user", content: message }] }),
-      signal: AbortSignal.timeout(110_000),
-    });
-  } catch {
-    return { erreur: "Le service de rédaction ne répond pas. Réessayez dans un instant." };
-  }
-  if (!reponse.ok) return { erreur: `Rédaction impossible (code ${reponse.status}).` };
-  const corps = await reponse.json();
-  const texte = (corps.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
-  const brouillon = extraireJson(texte);
-  if (!brouillon) return { erreur: "Le brouillon reçu est incomplet. Relancez la rédaction." };
+  const modele = modeleIA();
+  const r = await appelerOutil<Brouillon>({
+    systeme: CONSIGNE,
+    message,
+    outil: "enregistrer_brouillon",
+    description: "Enregistre le premier jet de réponse (lettre, note méthodologique, références, points à compléter).",
+    schema: SCHEMA_BROUILLON,
+    maxTokens: 12000,
+    delaiMs: 115_000,
+  });
+  if ("erreur" in r) return { erreur: r.erreur };
+  const brouillon = r.donnees;
+  for (const k of ["note_methodologique", "references_similaires", "points_a_completer"] as const) if (!Array.isArray(brouillon[k])) (brouillon as Record<string, unknown>)[k] = [];
 
   const { error } = await admin.from("match_drafts").upsert({
     match_id: m.id,

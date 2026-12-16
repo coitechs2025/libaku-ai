@@ -6,6 +6,7 @@ import { CoquilleApp } from "@/components/CoquilleApp";
 import { IcoSignet } from "@/components/Icones";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
 import { organisationActive } from "@/lib/organisation";
+import { accesOrganisation, estVerrouillee } from "@/lib/acces";
 
 type Opportunite = {
   id: string;
@@ -23,6 +24,7 @@ type Opportunite = {
 
 type Correspondance = {
   id: string;
+  created_at: string;
   score: number;
   explanation: string | null;
   is_favorite: boolean;
@@ -53,14 +55,16 @@ export default async function TableauDeBord({
   const { data, error } = await supabase
     .from("matches")
     .select(
-      "id, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, title_fr, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
+      "id, created_at, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, title_fr, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
     )
     .eq("organization_id", membre.organization_id)
     .neq("status", "ignore")
     .order("score", { ascending: false })
     .limit(200);
 
+  const acces = await accesOrganisation(supabase, membre.organization_id);
   const toutes = ((data ?? []) as unknown as Correspondance[]).filter((m) => m.opportunities);
+  const nbVerrouillees = toutes.filter((m) => estVerrouillee(acces, m.created_at)).length;
   const ouvertes = toutes.filter((m) => {
     const j = joursRestants(m.opportunities!.deadline);
     return j === null || j >= 0;
@@ -103,7 +107,23 @@ export default async function TableauDeBord({
       {bienvenue && (
         <div className="carte" style={{ marginTop: 24, background: "var(--foret)", color: "var(--fond)", border: 0 }}>
           <h2 style={{ fontSize: 24 }}>Profil créé. Bienvenue sur Libaku.</h2>
-          <p style={{ margin: "8px 0 0", color: "var(--menthe)" }}>Les opportunités notées pour {nom} apparaîtront ici après le prochain passage de la collecte (toutes les 2 heures).</p>
+          <p style={{ margin: "8px 0 0", color: "var(--menthe)" }}>
+            {toutes.length
+              ? `Votre première collecte est prête : ${toutes.length} opportunité${toutes.length > 1 ? "s" : ""} notée${toutes.length > 1 ? "s" : ""} pour ${nom}.`
+              : `Les opportunités notées pour ${nom} apparaîtront ici après le prochain passage de la collecte (toutes les 2 heures).`}
+          </p>
+        </div>
+      )}
+      {acces.mode === "essai" && acces.essaiFin && (
+        <div className="bandeau-paiement" role="region" aria-label="Activer l'abonnement">
+          <div>
+            <h2>{nbVerrouillees > 0 ? `${nbVerrouillees} nouvelle${nbVerrouillees > 1 ? "s" : ""} opportunité${nbVerrouillees > 1 ? "s" : ""} vous attend${nbVerrouillees > 1 ? "ent" : ""}` : "Votre essai gratuit est terminé"}</h2>
+            <p>
+              Votre première collecte reste consultable. Pour débloquer les nouvelles opportunités, les analyses d'éligibilité
+              et la rédaction assistée, activez votre abonnement par M-Pesa, Airtel Money ou Orange Money.
+            </p>
+          </div>
+          <Link href="/abonnement" className="btn btn-ambre">Activer mon abonnement</Link>
         </div>
       )}
       {limite && <p className="puce" style={{ marginTop: 16 }}>Un compte peut gérer au maximum 3 organisations.</p>}
@@ -144,6 +164,22 @@ export default async function TableauDeBord({
           const o = m.opportunities!;
           const jours = joursRestants(o.deadline);
           const somme = montant(o.amount_min, o.amount_max, o.currency);
+          if (estVerrouillee(acces, m.created_at)) {
+            return (
+              <article key={m.id} className="opp verrouillee">
+                <div className={m.score >= 80 ? "score haut" : "score"} aria-label={`Score ${m.score} sur 100`}>{m.score}</div>
+                <div className="opp-corps" aria-hidden="true">
+                  <div className="opp-meta"><span className={`etiquette fam-${o.family}`}>{FAMILLES[o.family]}</span></div>
+                  <span className="opp-titre">Opportunité réservée aux abonnés</span>
+                  <p className="opp-pourquoi">Détails visibles après activation de l'abonnement.</p>
+                </div>
+                <div className="opp-cote">
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{libelleDelai(jours)}</div>
+                  <Link href="/abonnement" className="btn btn-ambre" style={{ minHeight: 44, fontSize: 14, padding: "0 18px" }}>Débloquer</Link>
+                </div>
+              </article>
+            );
+          }
           return (
             <article key={m.id} className="opp">
               <div className={m.score >= 80 ? "score haut" : "score"} aria-label={`Score ${m.score} sur 100`}>{m.score}</div>

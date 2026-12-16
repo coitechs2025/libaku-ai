@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { matchVerrouille } from "@/lib/acces";
 import { AnalyseEligibilite, RECOMMANDATIONS, VERDICTS } from "@/components/AnalyseEligibilite";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
@@ -23,6 +24,7 @@ export default async function Rapport({ params }: { params: Promise<{ id: string
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
+  if (await matchVerrouille(supabase, id)) redirect("/abonnement");
 
   const { data: m } = await supabase
     .from("matches")

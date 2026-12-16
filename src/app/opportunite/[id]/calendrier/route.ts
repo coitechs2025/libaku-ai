@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { matchVerrouille } from "@/lib/acces";
 
 // Export de la date limite au format iCalendar (.ics), avec rappels a J-14, J-7 et J-2.
 // S'ouvre dans Google Agenda, Outlook ou le calendrier du telephone.
@@ -15,6 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ erreur: "non connecte" }, { status: 401 });
+  if (await matchVerrouille(supabase, id)) return NextResponse.redirect(new URL("/abonnement", process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost"));
 
   const { data } = await supabase
     .from("matches")

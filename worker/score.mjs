@@ -1,13 +1,22 @@
-// Etape 3 : calculer un score 0-100 de chaque opportunite ouverte pour chaque entreprise.
-// MVP : score par regles, explicable. La similarite semantique (embeddings) viendra ensuite.
+// Etape 3 : score 0-100 de chaque opportunite ouverte pour chaque organisation.
+//
+// Methode (documentee pour les clients sur /methode-score) :
+//  1. Pertinence thematique (0-45) : similarite cosinus TF-IDF entre le profil de l'organisation
+//     (mots-cles, secteurs, technologies, presentation) et le texte de l'annonce, plus un bonus
+//     pour les mots-cles exacts (expressions de plusieurs mots comprises).
+//  2. Experience prouvee (0-25) : similarite TF-IDF entre l'annonce et chaque reference realisee
+//     (on retient la meilleure, et on compte celles qui depassent le seuil).
+//  3. Eligibilite (0-20) : pays, type d'organisation, pieces administratives. Une information
+//     absente de l'annonce rapporte la moitie des points seulement ; une incompatibilite plafonne le score.
+//  4. Faisabilite (0-10) : delai restant et adequation du montant.
+// Les informations inconnues ne donnent jamais le maximum : le score reflete ce qui est prouve.
 import { pathToFileURL } from "node:url";
 import { db } from "./lib/db.mjs";
 import { normaliser } from "./lib/util.mjs";
 
 const PIECES_LEGALES = {
-  rccm: ["rccm", "registre de commerce"],
+  rccm: ["rccm", "registre de commerce", "registre du commerce"],
   id_nat: ["id nat", "identification nationale"],
-  nif: ["nif", "numero impot", "numero d impot"],
   cnss: ["cnss"],
   inpp: ["inpp"],
   onem: ["onem"],
@@ -15,109 +24,190 @@ const PIECES_LEGALES = {
   attestation_fiscale: ["attestation fiscale", "quitus fiscal"],
 };
 
-// Mots trop courants pour signaler une experience similaire
-const VIDES = new Set(("dans pour avec des les une sur par aux est sont ete leur plus mise oeuvre projet projets "
-  + "programme appel offres offre service services travaux fourniture realisation kinshasa congo republique democratique "
-  + "province ville cadre mission missions entre ainsi").split(" "));
-const motsUtiles = (t) => new Set(normaliser(t).split(/[^a-z0-9]+/).filter((m) => m.length > 4 && !VIDES.has(m)));
+const VIDES = new Set((
+  "les des une un le la du de et en au aux pour par sur dans avec sans sous entre leur leurs ses son sa ce cette ces qui que "
+  + "quoi dont est sont etre ete avoir ont plus moins tres tout tous toute toutes autre autres ainsi afin dans lors notamment "
+  + "the and for with from that this are was were have has will your our their into about over under within such other "
+  + "appel appels offre offres avis projet projets programme programmes service services mission missions dossier "
+  + "candidature candidatures date limite republique democratique congo rdc kinshasa province ville pays national nationale "
+  + "call calls notice tender tenders project projects program programme application applications deadline").split(" "));
 
-function scorer(org, opp, piecesValides, references = []) {
+// Racinisation legere (pluriels et terminaisons courantes) pour rapprocher « cartographie/cartographique ».
+const racine = (m) => m
+  .replace(/(ements|ement|ations|ation|ions|ion|iques|ique|ites|ite|eurs|eur|aux|ies|es|s)$/, "")
+  .slice(0, 9);
+
+function jetons(texte) {
+  return normaliser(texte ?? "")
+    .split(/[^a-z0-9]+/)
+    .filter((m) => m.length > 2 && !VIDES.has(m) && !/^\d+$/.test(m))
+    .map(racine)
+    .filter((m) => m.length > 2);
+}
+
+// Mot lisible correspondant a une racine (pour les explications).
+function vocabulaire(texte) {
+  const voc = new Map();
+  for (const m of normaliser(texte ?? "").split(/[^a-z0-9]+/)) {
+    if (m.length <= 2 || VIDES.has(m)) continue;
+    const r = racine(m);
+    if (!voc.has(r) || m.length < voc.get(r).length) voc.set(r, m);
+  }
+  return voc;
+}
+
+function vecteur(liste, idf) {
+  const tf = new Map();
+  for (const t of liste) tf.set(t, (tf.get(t) ?? 0) + 1);
+  const v = new Map();
+  let norme = 0;
+  for (const [t, n] of tf) {
+    const poids = (1 + Math.log(n)) * (idf.get(t) ?? idf.get("__defaut"));
+    v.set(t, poids);
+    norme += poids * poids;
+  }
+  return { v, norme: Math.sqrt(norme) || 1 };
+}
+
+function cosinus(a, b) {
+  let s = 0;
+  const [petit, grand] = a.v.size < b.v.size ? [a, b] : [b, a];
+  for (const [t, p] of petit.v) { const q = grand.v.get(t); if (q) s += p * q; }
+  return s / (a.norme * b.norme);
+}
+
+// Contributions des termes communs (pour expliquer le score).
+function termesCommuns(a, b, n = 4) {
+  const c = [];
+  for (const [t, p] of a.v) { const q = b.v.get(t); if (q) c.push([t, p * q]); }
+  return c.sort((x, y) => y[1] - x[1]).slice(0, n).map(([t]) => t);
+}
+
+const sature = (x, echelle) => 1 - Math.exp(-x / echelle);
+
+function texteOpportunite(o) {
+  const titre = o.title_fr ?? o.title ?? "";
+  const tdr = o.tdr_summary ? JSON.stringify(o.tdr_summary) : "";
+  return `${titre} ${titre} ${o.summary_fr ?? ""} ${(o.sectors ?? []).join(" ")} ${o.opp_type ?? ""} ${tdr}`;
+}
+
+function texteProfil(org) {
+  const mc = (org.keywords ?? []).join(" ");
+  return `${mc} ${mc} ${(org.sectors ?? []).join(" ")} ${(org.technologies ?? []).join(" ")} ${org.description ?? ""}`;
+}
+
+function scorer(org, opp, ctx) {
   const raisons = [];
-  const texte = normaliser(`${opp.title} ${opp.summary_fr ?? ""} ${(opp.sectors ?? []).join(" ")}`);
+  const plafonds = [];
 
-  // 1. Pertinence (jusqu'a 45 points) : mots-cles et secteurs (30) + references similaires (15)
-  const termes = [...(org.keywords ?? []), ...(org.sectors ?? [])].map(normaliser).filter(Boolean);
-  const trouves = [...new Set(termes.filter((t) => texte.includes(t)))];
-  if (trouves.length) raisons.push(`correspond à « ${trouves.slice(0, 3).join(", ")} »`);
-  const motsOpp = motsUtiles(`${opp.title} ${opp.summary_fr ?? ""}`);
-  const similaires = references.filter((r) => {
-    const communs = [...motsUtiles(`${r.title} ${r.description ?? ""} ${(r.sectors ?? []).join(" ")}`)].filter((m) => motsOpp.has(m));
-    return communs.length >= 2;
-  });
-  if (similaires.length) raisons.push(`${similaires.length} référence${similaires.length > 1 ? "s" : ""} similaire${similaires.length > 1 ? "s" : ""} (« ${similaires[0].title.slice(0, 60)} »)`);
-  const pertinence = Math.min(30, trouves.length * 10) + Math.min(15, similaires.length * 8);
+  // 1. Pertinence thematique (0-45)
+  const cos = cosinus(ctx.vProfil, ctx.vOpp);
+  const texteOpp = ` ${normaliser(texteOpportunite(opp))} `;
+  const exacts = [...new Set((org.keywords ?? []).map(normaliser).filter((k) => k.length > 2 && texteOpp.includes(` ${k}`)))];
+  const pertinence = Math.round(37 * sature(cos, 0.09) + Math.min(8, exacts.length * 3));
+  const communs = termesCommuns(ctx.vProfil, ctx.vOpp);
+  if (exacts.length) raisons.push(`mots-clés trouvés : ${exacts.slice(0, 3).join(", ")}`);
+  else if (communs.length && cos > 0.04) raisons.push(`thèmes communs : ${communs.slice(0, 3).map((t) => ctx.voc.get(t) ?? t).join(", ")}`);
+  else raisons.push("peu de lien avec votre profil");
 
-  // 2. Eligibilite (jusqu'a 35 points ; 40 % du poids pour les subventions et l'innovation)
+  // 2. Experience prouvee (0-25)
+  let meilleure = 0, titreMeilleure = "", proches = 0;
+  for (const r of ctx.vRefs) {
+    const c = cosinus(r.vec, ctx.vOpp);
+    if (c > meilleure) { meilleure = c; titreMeilleure = r.titre; }
+    if (c >= 0.08) proches++;
+  }
+  // Une experience ne compte que si l'annonce touche aussi le metier de l'organisation.
+  const lien = Math.min(1, 0.3 + pertinence / 30);
+  const experience = Math.round((20 * sature(meilleure, 0.1) + Math.min(5, Math.max(0, proches - 1) * 2.5)) * lien);
+  if (meilleure >= 0.08) raisons.push(`expérience proche : « ${titreMeilleure.slice(0, 60)} »${proches > 1 ? ` (+${proches - 1})` : ""}`);
+  else if (ctx.vRefs.length === 0) raisons.push("aucune référence au profil");
+
+  // 3. Eligibilite (0-20)
   let eligibilite = 0;
   const pays = opp.countries ?? [];
-  if (!pays.length || pays.some((p) => (org.countries ?? []).includes(p))) {
-    eligibilite += 20;
-  } else {
-    raisons.push("pays non couvert");
-  }
+  if (!pays.length) eligibilite += 4;
+  else if (pays.some((p) => (org.countries ?? []).includes(p))) eligibilite += 8;
+  else { raisons.push("pays non couvert"); plafonds.push(35); }
+
   const types = (opp.eligible_org_types ?? []).map(normaliser);
-  if (!types.length || types.some((t) => t.includes(normaliser(org.org_type ?? "")))) {
-    eligibilite += 15;
-  } else {
-    raisons.push("type d'organisation à vérifier");
-  }
+  const typeOrg = normaliser(org.org_type ?? "");
+  if (!types.length) eligibilite += 3;
+  else if (typeOrg && types.some((t) => t.includes(typeOrg) || typeOrg.includes(t))) eligibilite += 6;
+  else { raisons.push("type d'organisation non visé"); plafonds.push(40); }
+
+  const exigees = normaliser((opp.required_documents ?? []).join(" "));
+  const demandees = Object.entries(PIECES_LEGALES).filter(([, mots]) => mots.some((m) => exigees.includes(m))).map(([t]) => t);
+  const manquantes = demandees.filter((t) => !ctx.piecesValides.has(t)).map((t) => t.toUpperCase().replace("_", " "));
+  if (!demandees.length) eligibilite += 3;
+  else eligibilite += Math.round(6 * (1 - manquantes.length / demandees.length));
+  if (manquantes.length) raisons.push(`pièce${manquantes.length > 1 ? "s" : ""} à fournir : ${manquantes.join(", ")}`);
+
   if (opp.family === "innovation") {
-    if (org.org_type !== "startup") eligibilite -= 15;
-    if (opp.max_company_age_years && org.created_year &&
-        new Date().getFullYear() - org.created_year > opp.max_company_age_years) {
-      eligibilite -= 20;
-      raisons.push("entreprise trop ancienne pour cet appel");
+    if (opp.max_company_age_years && org.created_year && new Date().getFullYear() - org.created_year > opp.max_company_age_years) {
+      raisons.push("organisation trop ancienne pour cet appel"); plafonds.push(30);
     }
+    if ((opp.startup_stages ?? []).length && org.org_type !== "startup") plafonds.push(45);
   }
 
-  // 3. Montant et delai (jusqu'a 20 points)
-  let pratique = 10;
-  if (opp.amount_usd && org.amount_min_usd && opp.amount_usd < org.amount_min_usd) pratique -= 10;
-  if (opp.amount_usd && org.amount_max_usd && opp.amount_usd > org.amount_max_usd) pratique -= 5;
+  // 4. Faisabilite (0-10)
+  let faisabilite = 0;
   if (opp.deadline) {
     const jours = (new Date(opp.deadline).getTime() - Date.now()) / 86_400_000;
-    if (jours >= 7) pratique += 10;
-    else if (jours >= 2) raisons.push("délai très court");
-  } else {
-    pratique += 5;
-  }
+    if (jours >= 14) faisabilite += 6;
+    else if (jours >= 7) faisabilite += 4;
+    else if (jours >= 2) { faisabilite += 1; raisons.push("délai très court"); }
+  } else faisabilite += 3;
+  if (opp.amount_usd && (org.amount_min_usd || org.amount_max_usd)) {
+    const dansFourchette = (!org.amount_min_usd || opp.amount_usd >= org.amount_min_usd) && (!org.amount_max_usd || opp.amount_usd <= org.amount_max_usd);
+    faisabilite += dansFourchette ? 4 : 0;
+    if (!dansFourchette) raisons.push("montant hors de votre fourchette");
+  } else faisabilite += 2;
 
-  // Pieces exigees que l'entreprise n'a pas (ou expirees) dans son registre legal
-  const exigees = normaliser((opp.required_documents ?? []).join(" "));
-  const manquantes = Object.entries(PIECES_LEGALES)
-    .filter(([type, mots]) => mots.some((m) => exigees.includes(m)) && !piecesValides.has(type))
-    .map(([type]) => type.toUpperCase().replace("_", " "));
+  let score = pertinence + experience + eligibilite + faisabilite;
+  if (plafonds.length) score = Math.min(score, ...plafonds);
+  score = Math.max(0, Math.min(100, Math.round(score)));
 
-  const score = Math.max(0, Math.min(100, pertinence + eligibilite + pratique));
-  const explication = raisons.length
-    ? raisons.join(" ; ")
-    : "profil général compatible, à examiner";
   return {
-    score, explication, manquantes,
-    details: { pertinence, eligibilite: Math.max(0, eligibilite), faisabilite: Math.max(0, pratique) },
+    score,
+    explication: raisons.join(" ; "),
+    manquantes,
+    details: { methode: "tfidf-v2", pertinence, experience, eligibilite, faisabilite, similarite: Number(cos.toFixed(3)) },
   };
 }
 
-export async function scorerTout() {
-  const { data: orgs, error } = await db.from("organizations").select("*");
-  if (error) throw error;
-  const { data: opps, error: e2 } = await db
-    .from("opportunities")
-    .select("*")
-    .eq("status", "ouvert");
-  if (e2) throw e2;
+// IDF calcule sur l'ensemble des annonces ouvertes : un mot rare pese plus qu'un mot banal.
+function calculerIdf(opps) {
+  const df = new Map();
+  for (const o of opps) for (const t of new Set(jetons(texteOpportunite(o)))) df.set(t, (df.get(t) ?? 0) + 1);
+  const N = Math.max(1, opps.length);
+  const idf = new Map();
+  for (const [t, n] of df) idf.set(t, Math.log((N + 1) / (n + 1)) + 1);
+  idf.set("__defaut", Math.log(N + 1) + 1); // terme absent du corpus : rare par definition
+  return idf;
+}
 
-  const { data: refs } = await db.from("org_experiences").select("organization_id, title, description, sectors");
-  const refsParOrg = new Map();
-  for (const r of refs ?? []) {
-    if (!refsParOrg.has(r.organization_id)) refsParOrg.set(r.organization_id, []);
-    refsParOrg.get(r.organization_id).push(r);
-  }
+async function chargerContexteOrg(org, idf) {
+  const [{ data: legal }, { data: refs }] = await Promise.all([
+    db.from("legal_info").select("doc_type, expires_at").eq("organization_id", org.id),
+    db.from("org_experiences").select("title, description, sectors").eq("organization_id", org.id),
+  ]);
+  return {
+    piecesValides: new Set((legal ?? []).filter((l) => !l.expires_at || new Date(l.expires_at) > new Date()).map((l) => l.doc_type)),
+    vProfil: vecteur(jetons(texteProfil(org)), idf),
+    voc: vocabulaire(texteProfil(org)),
+    vRefs: (refs ?? []).map((r) => ({ titre: r.title, vec: vecteur(jetons(`${r.title} ${r.title} ${r.description ?? ""} ${(r.sectors ?? []).join(" ")}`), idf) })),
+  };
+}
 
+async function scorerOrgs(orgs, opps) {
+  const idf = calculerIdf(opps);
+  const vOpps = opps.map((o) => vecteur(jetons(texteOpportunite(o)), idf));
   let n = 0;
   for (const org of orgs) {
-    const { data: legal } = await db
-      .from("legal_info")
-      .select("doc_type, expires_at")
-      .eq("organization_id", org.id);
-    const valides = new Set(
-      (legal ?? [])
-        .filter((l) => !l.expires_at || new Date(l.expires_at) > new Date())
-        .map((l) => l.doc_type)
-    );
-
-    const lignes = opps.map((opp) => {
-      const r = scorer(org, opp, valides, refsParOrg.get(org.id) ?? []);
+    const ctx = await chargerContexteOrg(org, idf);
+    const lignes = opps.map((opp, i) => {
+      const r = scorer(org, opp, { ...ctx, vOpp: vOpps[i] });
       return {
         organization_id: org.id,
         opportunity_id: opp.id,
@@ -126,25 +216,50 @@ export async function scorerTout() {
         missing_documents: r.manquantes,
         score_details: r.details,
       };
-    }).filter((l) => l.score >= 30); // sous 30, l'annonce n'est pas proposee
+    }).filter((l) => l.score >= 25); // sous 25, l'annonce n'est pas proposee
 
     // Mise a jour du score sans ecraser le statut, le favori ni l'avis du client.
     for (let i = 0; i < lignes.length; i += 200) {
-      const { error: e3 } = await db
-        .from("matches")
-        .upsert(lignes.slice(i, i + 200), { onConflict: "organization_id,opportunity_id" });
-      if (e3) throw e3;
+      const { error } = await db.from("matches").upsert(lignes.slice(i, i + 200), { onConflict: "organization_id,opportunity_id" });
+      if (error) throw error;
+    }
+    // Les anciennes correspondances devenues trop faibles disparaissent (sauf si le client les suit).
+    const gardees = new Set(lignes.map((l) => l.opportunity_id));
+    const aRetirer = opps.filter((o) => !gardees.has(o.id)).map((o) => o.id);
+    for (let i = 0; i < aRetirer.length; i += 200) {
+      await db.from("matches").delete().eq("organization_id", org.id).eq("status", "a_etudier").eq("is_favorite", false)
+        .in("opportunity_id", aRetirer.slice(i, i + 200));
+    }
+    // Essai gratuit : la premiere collecte qui trouve des opportunites fixe la fin de l'essai.
+    if (lignes.length && !org.billing_exempt && !org.trial_ends_at) {
+      await db.from("organizations").update({ trial_ends_at: new Date().toISOString() }).eq("id", org.id).is("trial_ends_at", null);
     }
     n += lignes.length;
   }
   return n;
 }
 
+async function opportunitesOuvertes() {
+  const { data, error } = await db.from("opportunities").select("*").eq("status", "ouvert");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function scorerTout() {
+  const { data: orgs, error } = await db.from("organizations").select("*");
+  if (error) throw error;
+  return scorerOrgs(orgs ?? [], await opportunitesOuvertes());
+}
+
+// Premiere collecte d'une organisation qui vient de s'inscrire (appelee a la fin du parcours).
+export async function scorerOrganisation(orgId) {
+  const { data: org, error } = await db.from("organizations").select("*").eq("id", orgId).single();
+  if (error) throw error;
+  return scorerOrgs([org], await opportunitesOuvertes());
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   scorerTout()
     .then((n) => console.log(`Score termine (${n} correspondances).`))
-    .catch((e) => {
-      console.error(e);
-      process.exit(1);
-    });
+    .catch((e) => { console.error(e); process.exit(1); });
 }

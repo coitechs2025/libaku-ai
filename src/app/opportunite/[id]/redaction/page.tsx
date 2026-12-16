@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { matchVerrouille } from "@/lib/acces";
 import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonRedaction } from "@/components/BoutonRedaction";
 import { BoutonCopier } from "@/components/BoutonCopier";
@@ -17,6 +18,7 @@ export default async function Redaction({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
+  if (await matchVerrouille(supabase, id)) redirect("/abonnement");
 
   const { data: m } = await supabase
     .from("matches")

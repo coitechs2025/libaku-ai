@@ -11,6 +11,7 @@ export default function Confidentialite() {
       <ul>
         <li>Votre compte : nom, adresse e-mail et, si vous le souhaitez, numéro WhatsApp pour les alertes.</li>
         <li>Le profil de votre organisation : nom, type, secteurs, mots-clés, zones d'intervention, références réalisées et logo.</li>
+        <li>Pour un abonnement : formule choisie, opérateur, numéro de téléphone payeur et référence de la transaction Mobile Money, rapprochés du SMS de confirmation reçu par le bénéficiaire.</li>
         <li>Les numéros et dates de vos pièces légales (RCCM, Id. Nat., etc.). Les documents eux-mêmes ne sont jamais téléversés ni conservés.</li>
       </ul>
       <h2>Utilisation</h2>

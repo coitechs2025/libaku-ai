@@ -3,13 +3,21 @@ import { Logo } from "./Logo";
 import { IcoColonnes, IcoDoc, IcoGrille, IcoProfil, IcoSignet } from "./Icones";
 import { choisirOrganisation, deconnexion } from "@/app/actions";
 import { organisationActive } from "@/lib/organisation";
+import { createClient } from "@/lib/supabase/server";
+import { accesOrganisation, estAdminPlateforme } from "@/lib/acces";
 
-type Page = "opportunites" | "sauvegardes" | "candidatures" | "profil";
+type Page = "opportunites" | "sauvegardes" | "candidatures" | "profil" | "abonnement" | "admin";
 
 // Mise en page de l'espace connecte : menu lateral vert foret, selecteur
 // d'organisation (jusqu'a 3 par compte) et contenu.
 export async function CoquilleApp({ actif, children }: { actif: Page; children: React.ReactNode }) {
   const { active, liste } = await organisationActive();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const [admin, acces] = await Promise.all([
+    user ? estAdminPlateforme(supabase, user.id) : Promise.resolve(false),
+    active ? accesOrganisation(supabase, active.organization_id) : Promise.resolve(null),
+  ]);
   const cls = (p: Page) => (p === actif ? "actif" : undefined);
   const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 
@@ -47,6 +55,8 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
           <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
           <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
           <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
+          <Link href="/abonnement" className={cls("abonnement")}><IcoDoc />Abonnement{acces?.mode === "essai" && <span className="pastille-alerte">à activer</span>}</Link>
+          {admin && <Link href="/admin/paiements" className={cls("admin")}><IcoColonnes />Administration</Link>}
         </nav>
         <div className="encart">
           <strong>Alertes e-mail et WhatsApp</strong>

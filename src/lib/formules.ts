@@ -19,13 +19,13 @@ export const FORMULES: Formule[] = [
     code: "decouverte", nom: "Découverte", prixMensuelUsd: 0, publique: true,
     accroche: "Pour découvrir la veille Libaku.",
     quotas: { analyse: 0, redaction: 0 },
-    inclus: ["Opportunités correspondant à votre profil", "Score de pertinence expliqué", "Suivi des candidatures et calendrier", "Fiche de références en PDF"],
+    inclus: ["Première collecte d'opportunités offerte", "Score de pertinence expliqué", "Suivi des candidatures et calendrier", "Fiche de références en PDF"],
   },
   {
     code: "essentiel", nom: "Essentiel", prixMensuelUsd: 29, publique: true,
     accroche: "Pour les PME et ONG qui répondent régulièrement.",
     quotas: { analyse: 10, redaction: 2 },
-    inclus: ["Tout Découverte", "10 analyses d'éligibilité par mois", "Rapports de décision en PDF", "2 premiers jets de réponse par mois"],
+    inclus: ["Nouvelles opportunités en continu", "10 analyses d'éligibilité par mois", "Rapports de décision en PDF", "2 premiers jets de réponse par mois"],
   },
   {
     code: "pro", nom: "Pro", prixMensuelUsd: 99, publique: true,
