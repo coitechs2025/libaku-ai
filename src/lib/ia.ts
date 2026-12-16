@@ -5,6 +5,7 @@
 type Resultat<T> = { donnees: T } | { erreur: string };
 
 export async function appelerOutil<T>(p: {
+  usage: "analyse" | "redaction";
   systeme: string;
   message: string;
   outil: string;
@@ -46,6 +47,7 @@ export async function appelerOutil<T>(p: {
   }
 
   const corps = await reponse.json();
+  await journaliserUsage(p.usage, modele, corps.usage);
   const bloc = (corps.content ?? []).find((c: { type: string }) => c.type === "tool_use");
   if (!bloc?.input) {
     console.error(`[ia] ${p.outil} : aucune sortie structuree (stop_reason=${corps.stop_reason})`);
@@ -59,3 +61,19 @@ export async function appelerOutil<T>(p: {
 }
 
 export const modeleIA = () => process.env.LLM_MODEL || "claude-haiku-5-5";
+
+// Journal des tokens reellement consommes (suivi des credits dans l'administration).
+async function journaliserUsage(kind: string, model: string, u: { input_tokens?: number; output_tokens?: number } | undefined) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !cle || !u) return;
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    await createClient(url, cle, { auth: { persistSession: false } })
+      .from("ai_usage").insert({ kind, model, input_tokens: u.input_tokens ?? 0, output_tokens: u.output_tokens ?? 0 });
+  } catch { /* le suivi ne doit jamais bloquer l'IA */ }
+}
+
+// Tarifs du modele utilise, en dollars par million de tokens (a verifier sur la page Pricing d'Anthropic).
+export const TARIF_PAR_MTOK = { entree: 0.10, sortie: 0.50 };
+export const coutUsd = (entree: number, sortie: number) => (entree * TARIF_PAR_MTOK.entree + sortie * TARIF_PAR_MTOK.sortie) / 1_000_000;

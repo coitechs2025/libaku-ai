@@ -103,3 +103,12 @@ export async function genererAdresseSms(): Promise<{ url?: string; erreur?: stri
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   return { url: `${site}/api/paiements/sms?jeton=${jeton}` };
 }
+
+// Solde de credits Anthropic releve dans la Console (point de depart du solde estime).
+export async function enregistrerSoldeIA(formData: FormData) {
+  await exigerAdmin();
+  const montant = Number(String(formData.get("montant") ?? "").replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(montant) || montant < 0 || montant > 100_000) return;
+  await clientAdmin().from("app_settings").upsert({ key: "solde_ia", value: { montant, date: new Date().toISOString() }, updated_at: new Date().toISOString() });
+  revalidatePath("/admin/paiements");
+}

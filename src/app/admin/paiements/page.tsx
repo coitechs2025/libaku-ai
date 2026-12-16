@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { AdresseSms } from "@/components/AdresseSms";
+import { ConsommationIA } from "@/components/ConsommationIA";
 import { createClient } from "@/lib/supabase/server";
 import { estAdminPlateforme } from "@/lib/acces";
 import { formule } from "@/lib/formules";
@@ -33,7 +34,10 @@ export default async function AdminPaiements() {
 
   return (
     <CoquilleApp actif="admin">
-      <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Administration des paiements</h1>
+      <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Administration</h1>
+      <p className="discret" style={{ marginTop: 8 }}>Visible uniquement par les administrateurs de CO ITECH SOLUTIONS.</p>
+      <ConsommationIA />
+      <h2 style={{ fontSize: 26, marginTop: 40 }}>Paiements des abonnés</h2>
       <p className="discret" style={{ marginTop: 8 }}>Les paiements confirmés par SMS s'activent seuls. Ceux qui restent ici attendent votre vérification.</p>
 
       <h2 style={{ fontSize: 22, marginTop: 28 }}>En attente ({attente?.length ?? 0})</h2>

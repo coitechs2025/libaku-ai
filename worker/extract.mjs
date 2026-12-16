@@ -86,6 +86,11 @@ async function appelerModele(texte) {
   });
   if (!reponse.ok) throw new Error(`API ${reponse.status} : ${(await reponse.text()).slice(0, 300)}`);
   const corps = await reponse.json();
+  // Journal de consommation (tokens reels) pour le suivi des credits dans l'administration.
+  await db.from("ai_usage").insert({
+    kind: "extraction", model: MODELE,
+    input_tokens: corps.usage?.input_tokens ?? 0, output_tokens: corps.usage?.output_tokens ?? 0,
+  }).then(() => {}, () => {});
   const bloc = (corps.content ?? []).find((c) => c.type === "tool_use");
   if (!bloc?.input) throw new Error(`sortie structuree absente (stop_reason=${corps.stop_reason})`);
   if (corps.stop_reason === "max_tokens") throw new Error("reponse tronquee");

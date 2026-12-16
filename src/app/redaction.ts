@@ -91,6 +91,7 @@ export async function genererBrouillon(matchId: string): Promise<{ erreur?: stri
 
   const modele = modeleIA();
   const r = await appelerOutil<Brouillon>({
+    usage: "redaction",
     systeme: CONSIGNE,
     message,
     outil: "enregistrer_brouillon",

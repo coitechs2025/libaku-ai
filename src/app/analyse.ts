@@ -120,6 +120,7 @@ export async function analyserEligibilite(matchId: string): Promise<{ erreur?: s
 
   const modele = modeleIA();
   const r = await appelerOutil<Analyse>({
+    usage: "analyse",
     systeme: CONSIGNE,
     message,
     outil: "enregistrer_analyse",
