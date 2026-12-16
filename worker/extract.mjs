@@ -12,7 +12,7 @@ const PARALLELE = Number(process.env.EXTRACT_PARALLEL ?? 4);
 
 const CONSIGNE = `Tu es l'assistant d'extraction de Libaku AI. On te donne le texte d'une page web
 qui peut contenir un appel d'offres, une subvention ou un appel a l'innovation.
-Reponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec ces cles :
+Remplis l'outil "enregistrer_fiche" ; signification des champs :
 {
   "est_opportunite": boolean,            // false si la page n'est pas une opportunite ouverte
   "famille": "marche" | "subvention" | "innovation",
@@ -46,6 +46,26 @@ Une offre d'emploi salarie n'est pas une opportunite (sauf mission de consultanc
 Une page de liste, d'actualite ou d'accueil sans appel precis n'est pas une opportunite.
 Regle absolue : si une information n'est pas ecrite dans la page, mets null ou [] ; n'invente rien.`;
 
+const S = { type: "string" };
+const SN = { type: ["string", "null"] };
+const NN = { type: ["number", "null"] };
+const BN = { type: ["boolean", "null"] };
+const L = { type: "array", items: { type: "string" } };
+const SCHEMA_FICHE = {
+  type: "object",
+  properties: {
+    est_opportunite: { type: "boolean" },
+    famille: { type: "string", enum: ["marche", "subvention", "innovation"] },
+    type: SN, titre: S, titre_fr: S, organisme: SN, pays: L, secteurs: L,
+    montant_min: NN, montant_max: NN, devise: SN, date_limite: SN, date_publication: SN,
+    documents_requis: L, organisations_eligibles: L, cofinancement_pct: NN, duree_mois: NN,
+    consortium: BN, prise_de_participation: BN, stades_startup: L, anciennete_max_ans: NN,
+    age_max_fondateurs: NN, langue_origine: SN, resume_fr: S,
+  },
+  required: ["est_opportunite", "famille", "titre", "titre_fr", "resume_fr"],
+};
+
+// Sortie structuree imposee (outil obligatoire) : la fiche arrive toujours en JSON valide.
 async function appelerModele(texte) {
   const reponse = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -56,17 +76,20 @@ async function appelerModele(texte) {
     },
     body: JSON.stringify({
       model: MODELE,
-      max_tokens: 1500,
+      max_tokens: 3000,
       system: CONSIGNE,
+      tools: [{ name: "enregistrer_fiche", description: "Enregistre la fiche structuree de la page.", input_schema: SCHEMA_FICHE }],
+      tool_choice: { type: "tool", name: "enregistrer_fiche" },
       messages: [{ role: "user", content: texte.slice(0, 32_000) }],
     }),
     signal: AbortSignal.timeout(90_000),
   });
-  if (!reponse.ok) throw new Error(`API ${reponse.status} : ${await reponse.text()}`);
+  if (!reponse.ok) throw new Error(`API ${reponse.status} : ${(await reponse.text()).slice(0, 300)}`);
   const corps = await reponse.json();
-  const brut = corps.content?.map((c) => c.text ?? "").join("") ?? "";
-  const json = brut.slice(brut.indexOf("{"), brut.lastIndexOf("}") + 1);
-  return JSON.parse(json);
+  const bloc = (corps.content ?? []).find((c) => c.type === "tool_use");
+  if (!bloc?.input) throw new Error(`sortie structuree absente (stop_reason=${corps.stop_reason})`);
+  if (corps.stop_reason === "max_tokens") throw new Error("reponse tronquee");
+  return bloc.input;
 }
 
 const enDate = (v) => {
