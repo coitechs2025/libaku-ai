@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
@@ -18,7 +18,23 @@ function FormulaireInscription() {
   const router = useRouter();
   const initial = useSearchParams().get("profil");
   const [profil, setProfil] = useState<Profil | null>(initial === "consultant" || initial === "organisation" ? initial : null);
-  const [etat, setEtat] = useState<"saisie" | "envoi" | "confirmer" | "erreur">("saisie");
+  const [etat, setEtat] = useState<"saisie" | "envoi" | "confirmer" | "erreur" | "existe">("saisie");
+  const [attente, setAttente] = useState(0);
+  const [renvoi, setRenvoi] = useState("");
+
+  useEffect(() => {
+    if (attente <= 0) return;
+    const t = setTimeout(() => setAttente(attente - 1), 1000);
+    return () => clearTimeout(t);
+  }, [attente]);
+
+  async function renvoyer() {
+    setRenvoi("");
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
+    const { error } = await createClient().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${siteUrl}/auth/callback` } });
+    setRenvoi(error ? (error.message.includes("rate") || error.status === 429 ? "Trop d'envois rapprochés. Réessayez dans quelques minutes." : error.message) : "Nouveau lien envoyé.");
+    setAttente(60);
+  }
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
 
@@ -50,8 +66,10 @@ function FormulaireInscription() {
       setMessage(error.message.includes("already") ? "Un compte existe déjà avec cette adresse. Connectez-vous." : error.message);
       return;
     }
+    // Adresse deja inscrite : Supabase repond "succes" sans envoyer d'e-mail (identities vide).
+    if (data.user && (data.user.identities ?? []).length === 0) { setEtat("existe"); return; }
     if (data.session) router.push(`/demarrage?profil=${profil}`);
-    else setEtat("confirmer");
+    else { setEtat("confirmer"); setAttente(60); }
   }
 
   return (
@@ -88,13 +106,42 @@ function FormulaireInscription() {
                 : "Ensuite, vous déposez votre CV : votre profil se remplit tout seul."}
               {" "}<button type="button" className="lien-retour" onClick={() => { setProfil(null); setEtat("saisie"); }}>Changer de profil</button>
             </p>
-        {etat === "confirmer" ? (
-          <div className="carte">
-            <h2 style={{ fontSize: 24 }}>Confirmez votre adresse e-mail</h2>
-            <p style={{ margin: "12px 0 0", color: "var(--texte-2)" }}>
-              Nous avons envoyé un lien à <strong>{email}</strong>. Cliquez dessus pour activer le compte, puis{" "}
-              {profil === "organisation" ? "présentez votre organisation" : "déposez votre CV"}. Pensez à regarder dans les courriers indésirables.
-            </p>
+        {etat === "existe" ? (
+          <div className="carte attente-carte">
+            <div className="attente-cle" aria-hidden="true"><span>🔑</span></div>
+            <h2>Vous avez déjà un compte</h2>
+            <p>L'adresse <strong>{email}</strong> est déjà inscrite sur Libaku. Connectez-vous : vous pourrez ensuite ajouter un profil {profil === "consultant" ? "consultant" : "d'organisation"} depuis votre espace.</p>
+            <div className="attente-actions">
+              <Link className="btn btn-ambre" href={`/?connexion=1&suite=${encodeURIComponent(`/demarrage?profil=${profil}`)}`}>Me connecter</Link>
+              <Link className="btn btn-blanc" href="/mot-de-passe-oublie">Mot de passe oublié</Link>
+            </div>
+            <button type="button" className="lien-retour" onClick={() => setEtat("saisie")}>Utiliser une autre adresse</button>
+          </div>
+        ) : etat === "confirmer" ? (
+          <div className="carte attente-carte">
+            <div className="attente-scene" aria-hidden="true">
+              <span className="onde o1" /><span className="onde o2" /><span className="onde o3" />
+              <div className="enveloppe">
+                <div className="lettre"><i /><i /><i /></div>
+                <div className="rabat" />
+              </div>
+              <span className="etincelle e1">✦</span><span className="etincelle e2">✦</span><span className="etincelle e3">✦</span>
+            </div>
+            <h2>Votre lien est en route</h2>
+            <p>Nous l'avons envoyé à <strong>{email}</strong>. Cliquez dessus pour activer votre compte, puis{" "}
+              {profil === "organisation" ? "présentez votre organisation" : "déposez votre CV"}.</p>
+            <ol className="attente-etapes">
+              <li><b>1</b> Ouvrez votre boîte mail</li>
+              <li><b>2</b> Regardez aussi « Spam » ou « Promotions »</li>
+              <li><b>3</b> Cliquez sur « Confirmer mon adresse »</li>
+            </ol>
+            <div className="attente-actions">
+              <button type="button" className="btn btn-blanc" disabled={attente > 0} onClick={renvoyer}>
+                {attente > 0 ? `Renvoyer le lien (${attente} s)` : "Renvoyer le lien"}
+              </button>
+              <button type="button" className="lien-retour" onClick={() => setEtat("saisie")}>Corriger l'adresse</button>
+            </div>
+            {renvoi && <p className="discret" style={{ margin: 0 }}>{renvoi}</p>}
           </div>
         ) : (
           <form onSubmit={creer} className="carte" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
