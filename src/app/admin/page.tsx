@@ -1,0 +1,184 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CoquilleApp } from "@/components/CoquilleApp";
+import { createClient } from "@/lib/supabase/server";
+import { calculerAcces, estAdminPlateforme, type OrgFacturation } from "@/lib/acces";
+import { formule } from "@/lib/formules";
+import { clientAdmin } from "@/lib/paiements";
+import { iaDisponible } from "@/lib/ia";
+
+export const metadata = { title: "Pilotage — Libaku AI" };
+export const dynamic = "force-dynamic";
+
+const J = 86_400_000;
+const dateFr = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Kinshasa" }) : "—");
+const quand = (d: string | null | undefined) => (d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) : "—");
+const usd = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} $`;
+
+type Org = OrgFacturation & {
+  id: string; name: string; created_at: string; org_type: string | null; description: string | null; sectors: string[] | null;
+  keywords: string[] | null; countries: string[] | null; logo_url: string | null; whatsapp_number: string | null; alert_email: string | null;
+};
+
+// Tableau de pilotage de CO ITECH SOLUTIONS : comptes, profils, essais, abonnements, paiements, collecte, IA.
+export default async function Pilotage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/connexion");
+  if (!(await estAdminPlateforme(supabase, user.id))) redirect("/tableau-de-bord");
+
+  const admin = clientAdmin();
+  const depuis30 = new Date(Date.now() - 30 * J).toISOString();
+  const [
+    { data: orgsBrut }, { data: membres }, { data: refs }, { data: pieces }, { data: comptes },
+    { data: demandes }, { data: matchs }, { data: sources }, { data: dernierCron }, enAttenteIA, iaActive,
+    { count: nbOpps }, { count: oppsSemaine },
+  ] = await Promise.all([
+    admin.from("organizations").select("id, name, created_at, org_type, description, sectors, keywords, countries, logo_url, whatsapp_number, alert_email, plan, billing_exempt, trial_ends_at, paid_until").order("created_at", { ascending: false }),
+    admin.from("members").select("user_id, organization_id, role, full_name"),
+    admin.from("org_experiences").select("organization_id"),
+    admin.from("legal_info").select("organization_id"),
+    admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    admin.from("payment_requests").select("id, organization_id, plan, months, amount_usd, status, created_at, validated_at, validated_by"),
+    admin.from("matches").select("organization_id, created_at").gte("created_at", depuis30),
+    admin.from("sources").select("health, connector").eq("is_active", true),
+    admin.from("cron_runs").select("started_at, finished_at, summary, error").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("raw_items").select("id", { count: "exact", head: true }).is("processed_at", null).then((r) => r.count ?? 0),
+    iaDisponible(),
+    admin.from("opportunities").select("id", { count: "exact", head: true }).eq("status", "ouvert"),
+    admin.from("opportunities").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * J).toISOString()),
+  ]);
+
+  const orgs = (orgsBrut ?? []) as Org[];
+  const utilisateurs = comptes?.users ?? [];
+  const compte = (n: (string | null)[]) => n.reduce<Record<string, number>>((t, id) => { if (id) t[id] = (t[id] ?? 0) + 1; return t; }, {});
+  const nbRefs = compte((refs ?? []).map((r) => r.organization_id));
+  const nbPieces = compte((pieces ?? []).map((r) => r.organization_id));
+  const nbMatchs = compte((matchs ?? []).map((r) => r.organization_id));
+  const avecOrg = new Set((membres ?? []).map((m) => m.user_id));
+  const emailDe = new Map(utilisateurs.map((u) => [u.id, u.email ?? ""]));
+  const contactDe = (orgId: string) => {
+    const m = (membres ?? []).find((x) => x.organization_id === orgId && x.role === "admin") ?? (membres ?? []).find((x) => x.organization_id === orgId);
+    return m ? { nom: m.full_name as string | null, email: emailDe.get(m.user_id) ?? "" } : null;
+  };
+
+  // Completude du profil (8 criteres) : ce qui sert au score et a l'analyse.
+  const completude = (o: Org) => {
+    const c = [
+      !!o.description && o.description.length > 80, (o.sectors ?? []).length > 0, (o.keywords ?? []).length >= 3,
+      (o.countries ?? []).length > 0, !!o.logo_url, (nbRefs[o.id] ?? 0) > 0, (nbPieces[o.id] ?? 0) > 0, !!(o.alert_email || o.whatsapp_number),
+    ];
+    return Math.round((c.filter(Boolean).length / c.length) * 100);
+  };
+  const statut = (o: Org) => {
+    const a = calculerAcces(o);
+    if (a.exemptee) return { code: "exempt", libelle: "CO ITECH (exemptée)" };
+    if (a.mode === "complet") {
+      const jours = Math.ceil((new Date(a.payeJusqua!).getTime() - Date.now()) / J);
+      return jours <= 7 ? { code: "expire-bientot", libelle: `Abonnée · expire dans ${jours} j` } : { code: "abonne", libelle: `Abonnée ${formule(a.planEffectif).nom}` };
+    }
+    if (o.paid_until) return { code: "impaye", libelle: `Impayé depuis le ${dateFr(o.paid_until)}` };
+    if (o.trial_ends_at) return { code: "essai-fini", libelle: "Essai terminé · non payé" };
+    return { code: "essai", libelle: "Essai en cours" };
+  };
+
+  const lignes = orgs.map((o) => ({ o, s: statut(o), pct: completude(o), contact: contactDe(o.id) }));
+  const nb = (code: string) => lignes.filter((l) => l.s.code === code).length;
+  const sansOrganisation = utilisateurs.filter((u) => !avecOrg.has(u.id));
+  const nouveaux7 = orgs.filter((o) => new Date(o.created_at).getTime() > Date.now() - 7 * J).length;
+  const incomplets = lignes.filter((l) => l.pct < 75 && l.s.code !== "exempt");
+
+  const valides = (demandes ?? []).filter((d) => d.status === "valide");
+  const debutMois = new Date(); debutMois.setUTCDate(1); debutMois.setUTCHours(0, 0, 0, 0);
+  const caMois = valides.filter((d) => d.validated_at && new Date(d.validated_at) >= debutMois).reduce((t, d) => t + Number(d.amount_usd), 0);
+  const caTotal = valides.reduce((t, d) => t + Number(d.amount_usd), 0);
+  const enAttente = (demandes ?? []).filter((d) => d.status === "en_attente");
+  const mrr = lignes.filter((l) => l.s.code === "abonne" || l.s.code === "expire-bientot")
+    .reduce((t, l) => t + (formule(l.o.plan).prixMensuelUsd ?? 0), 0);
+  const sourcesOk = (sources ?? []).filter((s) => s.connector && s.health === "ok").length;
+  const sourcesPanne = (sources ?? []).filter((s) => s.connector && s.health === "en_panne").length;
+
+  const tuiles: { v: string | number; l: string; ton?: "alerte" | "ok" | "info"; lien?: string }[] = [
+    { v: orgs.length, l: "organisations inscrites", ton: "info" },
+    { v: nouveaux7, l: "nouvelles cette semaine" },
+    { v: utilisateurs.length, l: "comptes utilisateurs" },
+    { v: sansOrganisation.length, l: "comptes sans organisation (inscription inachevée)", ton: sansOrganisation.length ? "alerte" : undefined },
+    { v: incomplets.length, l: "profils incomplets (< 75 %)", ton: incomplets.length ? "alerte" : undefined },
+    { v: nb("essai"), l: "en essai gratuit" },
+    { v: nb("abonne") + nb("expire-bientot"), l: "abonnés actifs", ton: "ok" },
+    { v: nb("expire-bientot"), l: "abonnements expirant sous 7 jours", ton: nb("expire-bientot") ? "alerte" : undefined },
+    { v: nb("essai-fini") + nb("impaye"), l: "impayés (essai fini ou abonnement échu)", ton: nb("essai-fini") + nb("impaye") ? "alerte" : undefined },
+    { v: enAttente.length, l: "paiements à vérifier", ton: enAttente.length ? "alerte" : undefined, lien: "/admin/paiements" },
+    { v: usd(caMois), l: "encaissé ce mois-ci", ton: "ok" },
+    { v: usd(mrr), l: "revenu mensuel récurrent (abonnés actifs)" },
+  ];
+
+  return (
+    <CoquilleApp actif="admin">
+      <nav className="admin-onglets" aria-label="Administration">
+        <Link href="/admin" className="on">Vue d'ensemble</Link>
+        <Link href="/admin/paiements">Paiements & IA</Link>
+      </nav>
+      <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Pilotage de Libaku AI</h1>
+      <p className="discret" style={{ marginTop: 6 }}>Réservé à CO ITECH SOLUTIONS · données en direct · {quand(new Date().toISOString())}</p>
+
+      <div className="pilotage-tuiles">
+        {tuiles.map((t) => {
+          const contenu = <><strong>{t.v}</strong><span>{t.l}</span></>;
+          return t.lien
+            ? <Link key={t.l} href={t.lien} className={`pilotage-tuile ${t.ton ?? ""}`}>{contenu}</Link>
+            : <div key={t.l} className={`pilotage-tuile ${t.ton ?? ""}`}>{contenu}</div>;
+        })}
+      </div>
+
+      <section className="carte pilotage-sante">
+        <div><span className="discret">Collecte</span><strong>{dernierCron ? (dernierCron.error ? "Erreur au dernier passage" : "OK") : "—"}</strong><small>Dernier passage : {quand(dernierCron?.started_at)}</small></div>
+        <div><span className="discret">Sources</span><strong>{sourcesOk} actives</strong><small>{sourcesPanne} en panne</small></div>
+        <div><span className="discret">Opportunités ouvertes</span><strong>{nbOpps ?? 0}</strong><small>+{oppsSemaine ?? 0} cette semaine</small></div>
+        <div><span className="discret">IA</span><strong className={iaActive ? "" : "texte-alerte"}>{iaActive ? "Active" : "En pause"}</strong><small>{enAttenteIA} pages en attente de lecture</small></div>
+        <div><span className="discret">Encaissé depuis le début</span><strong>{usd(caTotal)}</strong><small>{valides.length} paiement{valides.length > 1 ? "s" : ""} validé{valides.length > 1 ? "s" : ""}</small></div>
+      </section>
+
+      <h2 style={{ fontSize: 22, marginTop: 36 }}>Organisations ({orgs.length})</h2>
+      <table className="tableau-simple">
+        <thead><tr><th>Organisation</th><th>Contact</th><th>Inscrite le</th><th>Profil</th><th>Opport. 30 j</th><th>Statut</th></tr></thead>
+        <tbody>
+          {lignes.map(({ o, s, pct, contact }) => (
+            <tr key={o.id}>
+              <td><b>{o.name}</b><br /><span className="discret" style={{ fontSize: 12.5 }}>{o.org_type ?? "type ?"} · {(o.countries ?? []).join(", ") || "pays ?"}</span></td>
+              <td>{contact?.nom ?? "—"}<br /><span className="discret" style={{ fontSize: 12.5 }}>{contact?.email}{o.whatsapp_number ? ` · ${o.whatsapp_number}` : ""}</span></td>
+              <td>{dateFr(o.created_at)}</td>
+              <td>
+                <div className="pilotage-jauge" aria-label={`Profil complet à ${pct} %`}><span style={{ width: `${pct}%` }} className={pct < 75 ? "faible" : ""} /></div>
+                <span style={{ fontSize: 12.5 }}>{pct} % · {nbRefs[o.id] ?? 0} réf. · {nbPieces[o.id] ?? 0} pièces</span>
+              </td>
+              <td>{nbMatchs[o.id] ?? 0}</td>
+              <td><span className={`pilotage-statut st-${s.code}`}>{s.libelle}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {sansOrganisation.length > 0 && (
+        <>
+          <h2 style={{ fontSize: 22, marginTop: 36 }}>Inscriptions inachevées ({sansOrganisation.length})</h2>
+          <p className="discret" style={{ marginTop: 4 }}>Comptes créés sans profil d'organisation : à relancer.</p>
+          <table className="tableau-simple">
+            <thead><tr><th>E-mail</th><th>Nom</th><th>Créé le</th><th>Dernière connexion</th><th>E-mail confirmé</th></tr></thead>
+            <tbody>
+              {sansOrganisation.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.email}</td>
+                  <td>{(u.user_metadata?.full_name as string | undefined) ?? "—"}</td>
+                  <td>{dateFr(u.created_at)}</td>
+                  <td>{quand(u.last_sign_in_at)}</td>
+                  <td>{u.email_confirmed_at ? "Oui" : "Non"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </CoquilleApp>
+  );
+}

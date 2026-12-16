@@ -35,7 +35,7 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
           <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
           <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
           <Link href="/abonnement" className={cls("abonnement")}><IcoDoc />Abonnement{acces?.mode === "essai" && <span className="pastille-alerte">à activer</span>}</Link>
-          {admin && <Link href="/admin/paiements" className={cls("admin")}><IcoColonnes />Administration</Link>}
+          {admin && <Link href="/admin" className={cls("admin")}><IcoColonnes />Pilotage (CO ITECH)</Link>}
         </nav>
         <div className="encart">
           <strong>Alertes e-mail et WhatsApp</strong>

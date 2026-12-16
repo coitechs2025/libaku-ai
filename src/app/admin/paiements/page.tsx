@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { AdresseSms } from "@/components/AdresseSms";
@@ -36,7 +37,11 @@ export default async function AdminPaiements() {
 
   return (
     <CoquilleApp actif="admin">
-      <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Administration</h1>
+      <nav className="admin-onglets" aria-label="Administration">
+        <Link href="/admin">Vue d'ensemble</Link>
+        <Link href="/admin/paiements" className="on">Paiements & IA</Link>
+      </nav>
+      <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Paiements & IA</h1>
       <p className="discret" style={{ marginTop: 8 }}>Visible uniquement par les administrateurs de CO ITECH SOLUTIONS.</p>
       <section className={`carte ia-interrupteur ${iaActive ? "on" : "off"}`} style={{ marginTop: 24 }}>
         <div>
