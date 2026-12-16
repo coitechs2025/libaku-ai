@@ -69,11 +69,6 @@ function FormulaireInscription() {
     }
     // Adresse deja inscrite : Supabase repond "succes" sans envoyer d'e-mail (identities vide).
     if (data.user && (data.user.identities ?? []).length === 0) { setEtat("existe"); return; }
-    if (data.user && (data.user.identities ?? []).length === 0) {
-      setEtat("erreur");
-      setMessage("Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez « Mot de passe oublié » si vous ne vous en souvenez plus.");
-      return;
-    }
     if (data.session) router.push(`/demarrage?profil=${profil}`);
     else { setEtat("confirmer"); setAttente(60); }
   }
