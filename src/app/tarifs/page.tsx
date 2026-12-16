@@ -1,75 +1,75 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-import { FORMULES } from "@/lib/formules";
+import { formulesPour, type Formule } from "@/lib/formules";
 import "../accueil.css";
 
 export const metadata: Metadata = {
   title: "Tarifs — LIBAKU AI",
-  description: "Formules LIBAKU AI : Découverte gratuite, Essentiel, Pro et Cabinet. Veille, analyses d'éligibilité et rédaction assistée par l'IA.",
+  description: "Trois formules pour les organisations (10, 13, 17 $ par mois) et trois pour les consultants indépendants (3, 5, 7 $ par mois).",
 };
 
-const CONTACT = "direction@coitechs.com";
-const mailto = (sujet: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(sujet)}`;
+function Carte({ f, vedette }: { f: Formule; vedette: boolean }) {
+  return (
+    <article className={vedette ? "lk-tarif vedette" : "lk-tarif"}>
+      {vedette && <span className="lk-tarif-badge">Le plus choisi</span>}
+      <p className="lk-tarif-niveau">Niveau {f.niveau}</p>
+      <h3>{f.nom}</h3>
+      <p className="lk-tarif-prix"><strong>{f.prixMensuelUsd} $</strong><span> / mois</span></p>
+      <p className="lk-tarif-accroche">{f.accroche}</p>
+      <ul>
+        {f.inclus.map((x) => (
+          <li key={x.texte}>{x.texte}{x.bientot && <em className="lk-bientot">bientôt</em>}</li>
+        ))}
+      </ul>
+      <Link href="/inscription" className={vedette ? "lk-btn lk-btn-primaire" : "lk-btn lk-btn-verre"}>Commencer</Link>
+    </article>
+  );
+}
 
-export default function Tarifs() {
-  const publiques = FORMULES.filter((f) => f.publique && f.code !== "consultant");
-  const consultant = FORMULES.find((f) => f.code === "consultant")!;
+export default async function Tarifs({ searchParams }: { searchParams: Promise<{ pour?: string }> }) {
+  const { pour } = await searchParams;
+  const consultants = pour === "consultants";
+  const liste = formulesPour(consultants ? "consultant" : "organisation");
+
   return (
     <div className="lk">
       <header className="lk-nav">
         <div className="lk-nav-interieur">
           <Logo />
           <div className="lk-nav-actions">
-            <Link href="/connexion" className="lk-lien-connexion">Connexion</Link>
+            <Link href="/#connexion" className="lk-lien-connexion">Connexion</Link>
             <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer</Link>
           </div>
         </div>
       </header>
 
-      <main className="lk-section" style={{ paddingTop: 150 }}>
-        <div className="lk-entete">
+      <main className="lk-section lk-page-tarifs">
+        <div className="lk-entete" style={{ textAlign: "center", margin: "0 auto 36px" }}>
           <p className="lk-surtitre">Tarifs</p>
-          <h1 style={{ fontSize: "clamp(34px, 4.4vw, 54px)", letterSpacing: "-0.03em" }}>Une formule pour chaque rythme de candidature.</h1>
-          <p>La veille reste gratuite. Vous payez pour ce qui vous fait gagner du temps : l'analyse d'éligibilité et la rédaction de vos réponses.</p>
+          <h1 style={{ fontSize: "clamp(34px, 4.4vw, 52px)", letterSpacing: "-0.03em" }}>Simple, à la mesure de votre activité.</h1>
+          <p>Première collecte offerte à l'inscription. Sans engagement, payable par Mobile Money.</p>
         </div>
 
-        <div className="lk-tarifs">
-          {publiques.map((f) => (
-            <article key={f.code} className={f.code === "pro" ? "lk-tarif vedette" : "lk-tarif"}>
-              {f.code === "pro" && <span className="lk-tarif-badge">Recommandée</span>}
-              <h2>{f.nom}</h2>
-              <p className="lk-tarif-accroche">{f.accroche}</p>
-              <p className="lk-tarif-prix">
-                {f.prixMensuelUsd === null ? <strong>Sur devis</strong> : f.prixMensuelUsd === 0 ? <strong>Gratuit</strong> : <><strong>{f.prixMensuelUsd} $</strong><span> / mois</span></>}
-              </p>
-              <ul>{f.inclus.map((x) => <li key={x}>{x}</li>)}</ul>
-              {f.code === "decouverte" ? (
-                <Link href="/inscription" className="lk-btn lk-btn-verre">Créer mon compte</Link>
-              ) : f.code === "cabinet" ? (
-                <a href={mailto("LIBAKU AI - formule Cabinet")} className="lk-btn lk-btn-verre">Nous contacter</a>
-              ) : (
-                <Link href="/abonnement" className="lk-btn lk-btn-primaire">Activer {f.nom}</Link>
-              )}
-            </article>
-          ))}
-        </div>
+        <nav className="lk-bascule" aria-label="Choisir le type de profil">
+          <Link href="/tarifs" className={!consultants ? "on" : ""} aria-current={!consultants ? "page" : undefined}>Organisations</Link>
+          <Link href="/tarifs?pour=consultants" className={consultants ? "on" : ""} aria-current={consultants ? "page" : undefined}>Consultants indépendants</Link>
+        </nav>
 
-        <div className="lk-tarif-consultant">
-          <div>
-            <p className="lk-surtitre" style={{ marginBottom: 8 }}>Consultants indépendants</p>
-            <h2>{consultant.nom} — <span className="lk-degrade">{consultant.prixMensuelUsd} $ / mois</span></h2>
-            <p>Déposez votre CV : Libaku remplit votre profil et vous envoie uniquement les missions de consultance individuelle qui correspondent à votre parcours.</p>
-            <ul>{consultant.inclus.map((x) => <li key={x}>{x}</li>)}</ul>
-          </div>
-          <Link href="/inscription" className="lk-btn lk-btn-primaire">Créer mon profil consultant</Link>
+        <p className="lk-tarifs-intro">
+          {consultants
+            ? "Déposez votre CV : Libaku vous envoie uniquement les missions de consultance individuelle qui vous correspondent."
+            : "Entreprises, SARL, cabinets, ONG / ASBL, startups et universités."}
+        </p>
+
+        <div className="lk-tarifs trois">
+          {liste.map((f) => <Carte key={f.code} f={f} vedette={f.niveau === 2} />)}
         </div>
 
         <div className="lk-tarifs-notes">
-          <p><b>Paiement</b> — M-Pesa, Airtel Money ou Orange Money, en USD. Après votre paiement, déclarez la référence de transaction depuis la page Abonnement de votre espace : le compte est débloqué dès la confirmation.</p>
-          <p><b>Essai gratuit</b> — À l'inscription, Libaku réalise une première collecte d'opportunités pour votre organisation. Les opportunités trouvées ensuite sont réservées aux abonnés.</p>
-          <p><b>Quotas</b> — Les compteurs d'analyses et de premiers jets repartent à zéro le 1<sup>er</sup> de chaque mois. Un compte peut gérer jusqu'à 3 organisations.</p>
-          <p><b>Montage de dossier</b> — Besoin d'aller plus loin ? L'équipe de C&amp;O ITECH SOLUTIONS peut monter votre dossier avec vous. <a href={mailto("LIBAKU AI - accompagnement au montage de dossier")}>Écrivez-nous</a>.</p>
+          <p><b>Paiement</b> — M-Pesa, Airtel Money ou Orange Money, en USD, depuis la page Abonnement de votre espace. Le compte est débloqué dès la confirmation du paiement.</p>
+          <p><b>Essai</b> — À l'inscription, Libaku réalise une première collecte pour votre profil. Les opportunités trouvées ensuite sont réservées aux abonnés.</p>
+          <p><b>« bientôt »</b> — Fonction en cours de mise en service ; elle sera incluse sans supplément dans la formule.</p>
         </div>
       </main>
 

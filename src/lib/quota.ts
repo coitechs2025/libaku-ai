@@ -7,7 +7,7 @@ export async function verifierQuota(admin: SupabaseClient, organisationId: strin
   const { data: org } = await admin.from("organizations").select("plan, billing_exempt, trial_ends_at, paid_until").eq("id", organisationId).single();
   const acces = calculerAcces(org as OrgFacturation | null);
   const f = formule(acces.planEffectif);
-  if (acces.mode === "essai") return "Cette fonction est réservée aux abonnés. Activez votre abonnement (Essentiel ou Pro) depuis la page Abonnement.";
+  if (acces.mode === "essai") return "Cette fonction est réservée aux abonnés. Activez votre abonnement depuis la page Abonnement.";
   const limite = f.quotas[usage];
   if (limite === null) return null;
   if (limite === 0) return `Les ${LIBELLE_USAGE[usage]} ne sont pas incluses dans la formule ${f.nom}. Consultez les tarifs pour passer à une formule supérieure.`;

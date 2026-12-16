@@ -1,61 +1,78 @@
 // Formules d'abonnement de Libaku AI. Modifier un prix ou un quota se fait ici.
-// null = illimite (ou « sur devis » pour le prix).
+// Trois niveaux pour les consultants independants, trois pour les organisations.
+// Quotas mensuels : null = illimite ; 0 = non inclus.
 
-export type CodeFormule = "decouverte" | "consultant" | "essentiel" | "pro" | "cabinet" | "pilote";
-export type Usage = "analyse" | "redaction";
+export type CodeFormule =
+  | "decouverte" | "consultant_veille" | "consultant_cv" | "consultant_offre"
+  | "essentiel" | "pro" | "expert" | "pilote" | "cabinet" | "consultant";
+export type Usage = "analyse" | "redaction" | "cv" | "offre";
+export type Public = "organisation" | "consultant";
 
 export type Formule = {
   code: CodeFormule;
   nom: string;
+  public: Public | null;
+  niveau: number;
   prixMensuelUsd: number | null;
   accroche: string;
   quotas: Record<Usage, number | null>;
-  inclus: string[];
-  publique: boolean;
+  inclus: { texte: string; bientot?: boolean }[];
 };
 
+const Q = (analyse: number | null, redaction: number | null, cv: number | null, offre: number | null) => ({ analyse, redaction, cv, offre });
+
 export const FORMULES: Formule[] = [
+  // ---- Consultants independants ----
   {
-    code: "decouverte", nom: "Découverte", prixMensuelUsd: 0, publique: true,
-    accroche: "Pour découvrir la veille Libaku.",
-    quotas: { analyse: 0, redaction: 0 },
-    inclus: ["Première collecte d'opportunités offerte", "Score de pertinence expliqué", "Suivi des candidatures et calendrier", "Fiche de références en PDF"],
+    code: "consultant_veille", nom: "Veille", public: "consultant", niveau: 1, prixMensuelUsd: 3,
+    accroche: "Les missions qui vous correspondent, et votre éligibilité.",
+    quotas: Q(10, 0, 0, 0),
+    inclus: [{ texte: "Missions de consultance individuelle choisies d'après votre CV" }, { texte: "10 analyses d'éligibilité par mois" }, { texte: "Suivi des candidatures et rappels d'échéance" }],
   },
   {
-    code: "consultant", nom: "Consultant", prixMensuelUsd: 9, publique: true,
-    accroche: "Pour les consultants indépendants qui cherchent des missions.",
-    quotas: { analyse: 5, redaction: 0 },
-    inclus: ["Missions de consultance individuelle en continu", "Sélection d'après votre CV", "5 analyses d'éligibilité par mois", "Suivi des candidatures et calendrier"],
+    code: "consultant_cv", nom: "CV adapté", public: "consultant", niveau: 2, prixMensuelUsd: 5,
+    accroche: "Un CV réécrit pour chaque offre, prêt à corriger.",
+    quotas: Q(15, 0, 5, 0),
+    inclus: [{ texte: "Tout le niveau Veille" }, { texte: "5 CV adaptés à une offre par mois (Word ou PDF modifiables)", bientot: true }, { texte: "15 analyses d'éligibilité par mois" }],
   },
   {
-    code: "essentiel", nom: "Essentiel", prixMensuelUsd: 29, publique: true,
-    accroche: "Pour les PME et ONG qui répondent régulièrement.",
-    quotas: { analyse: 10, redaction: 2 },
-    inclus: ["Nouvelles opportunités en continu", "10 analyses d'éligibilité par mois", "Rapports de décision en PDF", "2 premiers jets de réponse par mois"],
+    code: "consultant_offre", nom: "Offre complète", public: "consultant", niveau: 3, prixMensuelUsd: 7,
+    accroche: "CV adapté, offre technique et offre financière.",
+    quotas: Q(20, 0, 10, 5),
+    inclus: [{ texte: "Tout le niveau CV adapté" }, { texte: "5 offres techniques et financières rédigées par mois", bientot: true }, { texte: "10 CV adaptés et 20 analyses par mois" }],
+  },
+  // ---- Organisations ----
+  {
+    code: "essentiel", nom: "Essentiel", public: "organisation", niveau: 1, prixMensuelUsd: 10,
+    accroche: "La veille complète et la décision éclairée.",
+    quotas: Q(15, 0, 0, 0),
+    inclus: [{ texte: "Appels d'offres, subventions et programmes notés pour vous" }, { texte: "15 analyses d'éligibilité et rapports PDF par mois" }, { texte: "Candidatures, calendrier, fiche de références" }],
   },
   {
-    code: "pro", nom: "Pro", prixMensuelUsd: 99, publique: true,
-    accroche: "Pour les équipes qui montent beaucoup de dossiers.",
-    quotas: { analyse: null, redaction: 10 },
-    inclus: ["Tout Essentiel", "Analyses d'éligibilité illimitées", "10 premiers jets de réponse par mois", "Jusqu'à 3 organisations par compte"],
+    code: "pro", nom: "Pro", public: "organisation", niveau: 2, prixMensuelUsd: 13,
+    accroche: "Un premier jet de réponse pour chaque dossier.",
+    quotas: Q(30, 5, 0, 0),
+    inclus: [{ texte: "Tout Essentiel" }, { texte: "5 premiers jets par mois : lettre et note méthodologique" }, { texte: "30 analyses d'éligibilité par mois" }],
   },
   {
-    code: "cabinet", nom: "Cabinet", prixMensuelUsd: null, publique: true,
-    accroche: "Pour les cabinets de conseil et les institutions.",
-    quotas: { analyse: null, redaction: 40 },
-    inclus: ["Tout Pro", "40 premiers jets de réponse par mois", "Plus de 3 organisations clientes sur demande", "Accompagnement au montage de dossiers"],
+    code: "expert", nom: "Expert", public: "organisation", niveau: 3, prixMensuelUsd: 17,
+    accroche: "Les offres technique et financière rédigées pour vous.",
+    quotas: Q(null, 10, 0, 5),
+    inclus: [{ texte: "Tout Pro" }, { texte: "5 offres techniques et financières complètes par mois", bientot: true }, { texte: "Analyses illimitées, 10 premiers jets par mois" }],
   },
-  {
-    code: "pilote", nom: "Pilote", prixMensuelUsd: 0, publique: false,
-    accroche: "Accès de la phase pilote (équivalent Pro).",
-    quotas: { analyse: null, redaction: 10 },
-    inclus: [],
-  },
+  // ---- Formules internes ----
+  { code: "decouverte", nom: "Essai gratuit", public: null, niveau: 0, prixMensuelUsd: 0, accroche: "Première collecte offerte.", quotas: Q(0, 0, 0, 0), inclus: [] },
+  { code: "pilote", nom: "Pilote", public: null, niveau: 9, prixMensuelUsd: 0, accroche: "Accès complet (CO ITECH SOLUTIONS).", quotas: Q(null, 20, 20, 10), inclus: [] },
+  { code: "cabinet", nom: "Cabinet", public: null, niveau: 4, prixMensuelUsd: null, accroche: "Sur mesure.", quotas: Q(null, 40, 0, 10), inclus: [] },
+  { code: "consultant", nom: "Consultant", public: null, niveau: 1, prixMensuelUsd: 3, accroche: "Ancienne formule consultant.", quotas: Q(10, 0, 0, 0), inclus: [] },
 ];
 
-export const formule = (code: string | null | undefined) => FORMULES.find((f) => f.code === code) ?? FORMULES[0];
+export const formule = (code: string | null | undefined) => FORMULES.find((f) => f.code === code) ?? FORMULES.find((f) => f.code === "decouverte")!;
+export const formulesPour = (p: Public) => FORMULES.filter((f) => f.public === p).sort((a, b) => a.niveau - b.niveau);
 
-export const LIBELLE_USAGE: Record<Usage, string> = { analyse: "analyses d'éligibilité", redaction: "premiers jets de réponse" };
+export const LIBELLE_USAGE: Record<Usage, string> = {
+  analyse: "analyses d'éligibilité", redaction: "premiers jets de réponse", cv: "CV adaptés", offre: "offres techniques et financières",
+};
 
 export const debutDuMois = () => {
   const d = new Date();

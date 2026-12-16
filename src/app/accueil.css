@@ -307,3 +307,16 @@ html:has(.lk) { scroll-behavior: smooth; scroll-padding-top: 88px; background: #
 .lk-tarif-consultant h2 { font-size: clamp(24px, 2.6vw, 32px); }
 .lk-tarif-consultant p { margin: 10px 0 0; max-width: 60ch; }
 .lk-tarif-consultant ul { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; }
+
+/* Tarifs : deux publics, trois niveaux, mise en page aeree */
+.lk-page-tarifs { padding-top: 150px; max-width: 1080px; }
+.lk-bascule { display: flex; width: fit-content; margin: 0 auto; padding: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--lk-trait); }
+.lk-bascule a { padding: 10px 22px; border-radius: 999px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--lk-texte); }
+.lk-bascule a.on { background: var(--lk-electrique); color: #fff; }
+.lk-tarifs-intro { text-align: center; margin: 22px auto 40px; max-width: 60ch; color: var(--lk-discret); }
+.lk-tarifs.trois { grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.lk-tarif { padding: 34px 30px; gap: 12px; }
+.lk-tarif h3 { font-size: 26px; }
+.lk-tarif-niveau { margin: 0; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--lk-cyan); }
+.lk-bientot { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11px; color: #ffcf9a; background: rgba(247, 137, 31, 0.16); }
+@media (max-width: 900px) { .lk-tarifs.trois { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; } }

@@ -4,7 +4,7 @@ import { CoquilleApp } from "@/components/CoquilleApp";
 import { createClient } from "@/lib/supabase/server";
 import { organisationActive } from "@/lib/organisation";
 import { accesOrganisation } from "@/lib/acces";
-import { FORMULES, formule } from "@/lib/formules";
+import { formule, formulesPour } from "@/lib/formules";
 import { BENEFICIAIRE, DUREES, OPERATEURS, WHATSAPP_ADMIN } from "@/lib/paiements";
 import { declarerPaiement } from "../paiement";
 
@@ -43,7 +43,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   const message = r ? MESSAGES[r] : null;
   const { data: orgType } = await supabase.from("organizations").select("org_type").eq("id", active.organization_id).single();
   const estConsultant = orgType?.org_type === "consultant";
-  const payantes = FORMULES.filter((f) => (estConsultant ? f.code === "consultant" : f.code === "essentiel" || f.code === "pro"));
+  const payantes = formulesPour(estConsultant ? "consultant" : "organisation");
   const texteWhatsApp = enAttente
     ? `Bonjour, je viens de payer l'abonnement Libaku AI (${formule(enAttente.plan).nom}, ${enAttente.months} mois, ${enAttente.amount_usd} USD) pour ${active.nom}. Référence : ${enAttente.reference}.`
     : `Bonjour, j'ai une question sur l'abonnement Libaku AI pour ${active.nom}.`;
@@ -83,9 +83,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           </div>
           <div className="abo-tarifs">
             {payantes.map((f) => (
-              <div key={f.code}><b>{f.nom}</b> — {f.prixMensuelUsd} USD par mois · <span className="discret">{f.inclus.slice(1, 3).join(" · ")}</span></div>
+              <div key={f.code}><b>Niveau {f.niveau} · {f.nom}</b> — {f.prixMensuelUsd} USD par mois · <span className="discret">{f.accroche}</span></div>
             ))}
-            <div className="discret">Montant à envoyer = prix mensuel × nombre de mois. <Link href="/tarifs">Comparer les formules</Link></div>
+            <div className="discret">Montant à envoyer = prix mensuel × nombre de mois. <Link href={estConsultant ? "/tarifs?pour=consultants" : "/tarifs"}>Comparer les formules</Link></div>
           </div>
 
           <h2 id="declarer" style={{ fontSize: 22, marginTop: 36 }}>2. Déclarez votre paiement</h2>

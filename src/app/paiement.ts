@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { organisationActive } from "@/lib/organisation";
 import { estAdminPlateforme } from "@/lib/acces";
+import { formulesPour } from "@/lib/formules";
 import {
   activerDemande, clientAdmin, DUREES, empreinte, montantDu, normaliserReference, OPERATEURS,
   rapprocherDemande, rapprocherSms, referenceValide,
@@ -30,7 +31,7 @@ export async function declarerPaiement(formData: FormData) {
   const reference = normaliserReference(String(formData.get("reference") ?? ""));
 
   const { data: typeOrg } = await supabase.from("organizations").select("org_type").eq("id", active.organization_id).single();
-  const formulesPermises = typeOrg?.org_type === "consultant" ? ["consultant"] : ["essentiel", "pro"];
+  const formulesPermises = formulesPour(typeOrg?.org_type === "consultant" ? "consultant" : "organisation").map((f) => f.code as string);
   if (!formulesPermises.includes(plan)) retour("formule");
   if (!(DUREES as readonly number[]).includes(mois)) retour("duree");
   if (!(operateur in OPERATEURS)) retour("operateur");
