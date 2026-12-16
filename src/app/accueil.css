@@ -303,3 +303,7 @@ html:has(.lk) { scroll-behavior: smooth; scroll-padding-top: 88px; background: #
 .lk-lien-bouton:hover { text-decoration: underline; }
 .lk-connexion-ok { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: #c9f7e0; background: rgba(6, 118, 71, 0.25); border: 1px solid rgba(80, 220, 150, 0.3); }
 #connexion { scroll-margin-top: 110px; }
+.lk-tarif-consultant { margin-top: 24px; padding: 32px; border-radius: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; background: linear-gradient(135deg, rgba(247, 137, 31, 0.14), rgba(10, 24, 60, 0.6)); border: 1px solid rgba(247, 137, 31, 0.35); }
+.lk-tarif-consultant h2 { font-size: clamp(24px, 2.6vw, 32px); }
+.lk-tarif-consultant p { margin: 10px 0 0; max-width: 60ch; }
+.lk-tarif-consultant ul { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; }

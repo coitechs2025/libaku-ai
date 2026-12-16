@@ -6,20 +6,11 @@ import { CoquilleApp } from "@/components/CoquilleApp";
 import { LogoOrganisation } from "@/components/LogoOrganisation";
 import { organisationActive } from "@/lib/organisation";
 import { debutDuMois, formule } from "@/lib/formules";
+import { LIBELLES_PIECES, piecesPour } from "@/lib/pieces";
+import { RemplacerCV } from "@/components/RemplacerCV";
+import { clientAdmin } from "@/lib/paiements";
 
-const TYPES_LEGAUX: Record<string, string> = {
-  rccm: "RCCM",
-  id_nat: "Identification nationale (ID Nat)",
-  cnss: "CNSS",
-  inpp: "INPP",
-  onem: "ONEM",
-  arsp: "ARSP (sous-traitance)",
-  attestation_fiscale: "Attestation fiscale",
-  agrement: "Agrément",
-  licence: "Licence",
-  certification: "Certification",
-  autre: "Autre",
-};
+const TYPES_LEGAUX = LIBELLES_PIECES;
 
 const joindre = (v: string[] | null) => (v ?? []).join(", ");
 
@@ -58,6 +49,12 @@ export default async function Profil({
     supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "analyse").gte("created_at", debutDuMois()),
     supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "redaction").gte("created_at", debutDuMois()),
   ]);
+  const estConsultant = org?.org_type === "consultant";
+  let lienCV: string | null = null;
+  if (estConsultant && org?.cv_path) {
+    const { data: signe } = await clientAdmin().storage.from("cv").createSignedUrl(org.cv_path, 600);
+    lienCV = signe?.signedUrl ?? null;
+  }
   const compteur = (n: number | null, q: number | null) => (q === null ? `${n ?? 0} (illimité)` : `${n ?? 0} / ${q}`);
 
   const C = (p: { id: string; label: string; children: React.ReactNode; aide?: string }) => (
@@ -104,6 +101,7 @@ export default async function Profil({
               <option value="ong">ONG / ASBL</option>
               <option value="startup">Startup</option>
               <option value="universite">Université / centre de recherche</option>
+              <option value="consultant">Consultant indépendant</option>
             </select>
           </C>
           <C id="statut_juridique" label="Statut juridique"><input id="statut_juridique" name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL…" /></C>
@@ -142,6 +140,28 @@ export default async function Profil({
         <button className="btn btn-foret" disabled={!estAdmin} style={{ alignSelf: "flex-start" }}>Enregistrer</button>
       </form>
 
+      {estConsultant && (
+        <section id="cv" className="carte" style={{ marginTop: 48, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h2 style={{ fontSize: 26 }}>Mon CV</h2>
+          <p style={{ margin: 0, color: "var(--texte-2)" }}>
+            {org?.headline ?? "Titre professionnel non renseigné"}{org?.years_experience ? ` · ${org.years_experience} ans d'expérience` : ""}
+            {(org?.languages ?? []).length ? ` · ${(org?.languages ?? []).join(", ")}` : ""}
+          </p>
+          {(org?.education ?? []).length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, color: "var(--texte-2)", fontSize: 14.5 }}>{(org?.education ?? []).map((e: string) => <li key={e}>{e}</li>)}</ul>
+          )}
+          <p className="discret" style={{ margin: 0 }}>
+            {org?.cv_updated_at ? `CV lu le ${new Date(org.cv_updated_at).toLocaleDateString("fr-FR")} : il sert à choisir les missions qui vous sont proposées.` : "Aucun CV enregistré."}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            {lienCV && <a href={lienCV} target="_blank" rel="noopener noreferrer" className="btn btn-blanc">Voir mon CV</a>}
+            {estAdmin && <RemplacerCV orgId={membre.organization_id} />}
+          </div>
+        </section>
+      )}
+
+      {!estConsultant && (
+        <>
       <section id="references" style={{ marginTop: 48 }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <h2 style={{ fontSize: 30 }}>Références et expériences réalisées</h2>
@@ -231,7 +251,7 @@ export default async function Profil({
             <div className="grille-champs">
               <C id="doc_type" label="Pièce">
                 <select id="doc_type" name="doc_type" defaultValue="rccm">
-                  {Object.entries(TYPES_LEGAUX).map(([v, n]) => (<option key={v} value={v}>{n}</option>))}
+                  {piecesPour(org?.org_type).map((p) => (<option key={p.type} value={p.type}>{p.nom}</option>))}
                 </select>
               </C>
               <C id="label" label="Intitulé (facultatif)"><input id="label" name="label" /></C>
@@ -244,6 +264,8 @@ export default async function Profil({
           </form>
         )}
       </section>
+        </>
+      )}
     </CoquilleApp>
   );
 }

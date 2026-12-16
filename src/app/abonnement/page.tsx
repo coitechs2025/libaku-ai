@@ -41,7 +41,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
     .eq("organization_id", active.organization_id).order("created_at", { ascending: false }).limit(10);
   const enAttente = (demandes ?? []).find((d) => d.status === "en_attente");
   const message = r ? MESSAGES[r] : null;
-  const payantes = FORMULES.filter((f) => f.code === "essentiel" || f.code === "pro");
+  const { data: orgType } = await supabase.from("organizations").select("org_type").eq("id", active.organization_id).single();
+  const estConsultant = orgType?.org_type === "consultant";
+  const payantes = FORMULES.filter((f) => (estConsultant ? f.code === "consultant" : f.code === "essentiel" || f.code === "pro"));
   const texteWhatsApp = enAttente
     ? `Bonjour, je viens de payer l'abonnement Libaku AI (${formule(enAttente.plan).nom}, ${enAttente.months} mois, ${enAttente.amount_usd} USD) pour ${active.nom}. Référence : ${enAttente.reference}.`
     : `Bonjour, j'ai une question sur l'abonnement Libaku AI pour ${active.nom}.`;
@@ -95,7 +97,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
             <div className="grille-champs">
               <div className="champ">
                 <label htmlFor="plan">Formule</label>
-                <select id="plan" name="plan" defaultValue="essentiel" required>
+                <select id="plan" name="plan" defaultValue={payantes[0].code} required>
                   {payantes.map((f) => <option key={f.code} value={f.code}>{f.nom} — {f.prixMensuelUsd} USD / mois</option>)}
                 </select>
               </div>

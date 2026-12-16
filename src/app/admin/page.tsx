@@ -18,6 +18,7 @@ const usd = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits:
 type Org = OrgFacturation & {
   id: string; name: string; created_at: string; org_type: string | null; description: string | null; sectors: string[] | null;
   keywords: string[] | null; countries: string[] | null; logo_url: string | null; whatsapp_number: string | null; alert_email: string | null;
+  cv_path: string | null; education: string[] | null;
 };
 
 // Tableau de pilotage de CO ITECH SOLUTIONS : comptes, profils, essais, abonnements, paiements, collecte, IA.
@@ -34,7 +35,7 @@ export default async function Pilotage() {
     { data: demandes }, { data: matchs }, { data: sources }, { data: dernierCron }, enAttenteIA, iaActive,
     { count: nbOpps }, { count: oppsSemaine },
   ] = await Promise.all([
-    admin.from("organizations").select("id, name, created_at, org_type, description, sectors, keywords, countries, logo_url, whatsapp_number, alert_email, plan, billing_exempt, trial_ends_at, paid_until").order("created_at", { ascending: false }),
+    admin.from("organizations").select("id, name, created_at, org_type, description, sectors, keywords, countries, logo_url, whatsapp_number, alert_email, plan, billing_exempt, trial_ends_at, paid_until, cv_path, education").order("created_at", { ascending: false }),
     admin.from("members").select("user_id, organization_id, role, full_name"),
     admin.from("org_experiences").select("organization_id"),
     admin.from("legal_info").select("organization_id"),
@@ -66,7 +67,11 @@ export default async function Pilotage() {
   const completude = (o: Org) => {
     const c = [
       !!o.description && o.description.length > 80, (o.sectors ?? []).length > 0, (o.keywords ?? []).length >= 3,
-      (o.countries ?? []).length > 0, !!o.logo_url, (nbRefs[o.id] ?? 0) > 0, (nbPieces[o.id] ?? 0) > 0, !!(o.alert_email || o.whatsapp_number),
+      (o.countries ?? []).length > 0,
+      ...(o.org_type === "consultant"
+        ? [!!o.cv_path, (o.education ?? []).length > 0, true]
+        : [!!o.logo_url, (nbRefs[o.id] ?? 0) > 0, (nbPieces[o.id] ?? 0) > 0]),
+      !!(o.alert_email || o.whatsapp_number),
     ];
     return Math.round((c.filter(Boolean).length / c.length) * 100);
   };
@@ -150,7 +155,7 @@ export default async function Pilotage() {
               <td>{dateFr(o.created_at)}</td>
               <td>
                 <div className="pilotage-jauge" aria-label={`Profil complet à ${pct} %`}><span style={{ width: `${pct}%` }} className={pct < 75 ? "faible" : ""} /></div>
-                <span style={{ fontSize: 12.5 }}>{pct} % · {nbRefs[o.id] ?? 0} réf. · {nbPieces[o.id] ?? 0} pièces</span>
+                <span style={{ fontSize: 12.5 }}>{pct} % · {o.org_type === "consultant" ? (o.cv_path ? "CV déposé" : "sans CV") : `${nbRefs[o.id] ?? 0} réf. · ${nbPieces[o.id] ?? 0} pièces`}</span>
               </td>
               <td>{nbMatchs[o.id] ?? 0}</td>
               <td><span className={`pilotage-statut st-${s.code}`}>{s.libelle}</span></td>

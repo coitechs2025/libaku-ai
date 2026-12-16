@@ -1,7 +1,7 @@
 // Formules d'abonnement de Libaku AI. Modifier un prix ou un quota se fait ici.
 // null = illimite (ou « sur devis » pour le prix).
 
-export type CodeFormule = "decouverte" | "essentiel" | "pro" | "cabinet" | "pilote";
+export type CodeFormule = "decouverte" | "consultant" | "essentiel" | "pro" | "cabinet" | "pilote";
 export type Usage = "analyse" | "redaction";
 
 export type Formule = {
@@ -20,6 +20,12 @@ export const FORMULES: Formule[] = [
     accroche: "Pour découvrir la veille Libaku.",
     quotas: { analyse: 0, redaction: 0 },
     inclus: ["Première collecte d'opportunités offerte", "Score de pertinence expliqué", "Suivi des candidatures et calendrier", "Fiche de références en PDF"],
+  },
+  {
+    code: "consultant", nom: "Consultant", prixMensuelUsd: 9, publique: true,
+    accroche: "Pour les consultants indépendants qui cherchent des missions.",
+    quotas: { analyse: 5, redaction: 0 },
+    inclus: ["Missions de consultance individuelle en continu", "Sélection d'après votre CV", "5 analyses d'éligibilité par mois", "Suivi des candidatures et calendrier"],
   },
   {
     code: "essentiel", nom: "Essentiel", prixMensuelUsd: 29, publique: true,

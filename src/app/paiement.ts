@@ -29,7 +29,9 @@ export async function declarerPaiement(formData: FormData) {
   const telephone = String(formData.get("telephone") ?? "").replace(/[^\d+]/g, "");
   const reference = normaliserReference(String(formData.get("reference") ?? ""));
 
-  if (!["essentiel", "pro"].includes(plan)) retour("formule");
+  const { data: typeOrg } = await supabase.from("organizations").select("org_type").eq("id", active.organization_id).single();
+  const formulesPermises = typeOrg?.org_type === "consultant" ? ["consultant"] : ["essentiel", "pro"];
+  if (!formulesPermises.includes(plan)) retour("formule");
   if (!(DUREES as readonly number[]).includes(mois)) retour("duree");
   if (!(operateur in OPERATEURS)) retour("operateur");
   if (!/^(\+?243|0)\d{9}$/.test(telephone)) retour("telephone");

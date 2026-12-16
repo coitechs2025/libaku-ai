@@ -7,6 +7,7 @@ import { creerEntrepriseComplete, type ProfilComplet } from "../actions";
 import { LogoImage } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 import { GROUPES_SECTEURS, SECTEURS } from "@/lib/secteurs";
+import { PIECES_TOUTES, piecesPour } from "@/lib/pieces";
 
 /* ------------------------------------------------------------------ */
 /* Referentiels                                                        */
@@ -41,15 +42,7 @@ const STADES = [
 ];
 
 // Registre legal : numeros et dates uniquement. Le numero d'impot n'est pas demande.
-const PIECES = [
-  { type: "rccm", nom: "RCCM", aide: "Registre du commerce et du crédit mobilier", exemple: "CD/KIN/RCCM/23-B-01234", expire: false },
-  { type: "id_nat", nom: "Identification nationale", aide: "Numéro d'identification nationale (ID Nat)", exemple: "01-1234-N12345K", expire: false },
-  { type: "cnss", nom: "CNSS", aide: "Affiliation à la Caisse nationale de sécurité sociale", exemple: "N° d'affiliation", expire: true },
-  { type: "inpp", nom: "INPP", aide: "Institut national de préparation professionnelle", exemple: "N° d'affiliation", expire: true },
-  { type: "onem", nom: "ONEM", aide: "Office national de l'emploi", exemple: "N° d'enregistrement", expire: true },
-  { type: "arsp", nom: "ARSP", aide: "Autorité de régulation de la sous-traitance (secteur privé)", exemple: "N° d'agrément", expire: true },
-  { type: "agrement", nom: "Agrément / licence", aide: "Agrément sectoriel, licence ou certification", exemple: "N° et organisme", expire: true },
-];
+
 
 const ETAPES = [
   { n: "01", t: "Identité", s: "Qui vous êtes" },
@@ -107,7 +100,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
   };
   // Conformite
   const [pieces, setPieces] = useState<Record<string, Piece>>(
-    Object.fromEntries(PIECES.map((p) => [p.type, { actif: p.type === "rccm" || p.type === "id_nat", numero: "", delivreLe: "", expireLe: "", libelle: "" }]))
+    Object.fromEntries(PIECES_TOUTES.map((p) => [p.type, { actif: true, numero: "", delivreLe: "", expireLe: "", libelle: "" }]))
   );
   // Alertes
   const [email, setEmail] = useState(emailInitial);
@@ -129,6 +122,7 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
   const majPiece = (t: string, champ: keyof Piece, v: string | boolean) =>
     setPieces({ ...pieces, [t]: { ...pieces[t], [champ]: v } });
 
+  const PIECES = piecesPour(type);
   const piecesRenseignees = PIECES.filter((p) => pieces[p.type].actif && pieces[p.type].numero.trim());
 
   // Validation par etape
@@ -463,7 +457,14 @@ export function Parcours({ nomInitial, membreInitial, emailInitial, dejaInscrit 
           {etape === 3 && (
             <section>
               <h1 className="pc-titre">Votre <em>conformité</em>, sans un seul fichier.</h1>
-              <p className="pc-intro">Libaku ne stocke aucun document. Indiquez seulement les numéros et les dates : nous vous prévenons quand un dossier exige une pièce manquante ou bientôt expirée.</p>
+              <p className="pc-intro">
+                {type === "ong"
+                  ? "Une ONG ou ASBL n'a ni RCCM ni ID Nat : indiquez plutôt les références de sa personnalité juridique et de son autorisation de fonctionnement."
+                  : type === "universite"
+                    ? "Indiquez la référence de l'acte de création de votre établissement."
+                    : "Seuls le RCCM et l'ID Nat sont demandés."}{" "}
+                Libaku ne stocke aucun document : seulement les numéros et les dates. Étape facultative.
+              </p>
 
               <div className="pc-pieces">
                 {PIECES.map((p) => {

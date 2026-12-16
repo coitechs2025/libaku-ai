@@ -14,10 +14,12 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
   const { active, liste } = await organisationActive();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const [admin, acces] = await Promise.all([
+  const [admin, acces, typeOrg] = await Promise.all([
     user ? estAdminPlateforme(supabase, user.id) : Promise.resolve(false),
     active ? accesOrganisation(supabase, active.organization_id) : Promise.resolve(null),
+    active ? supabase.from("organizations").select("org_type").eq("id", active.organization_id).maybeSingle().then((r) => r.data?.org_type ?? null) : Promise.resolve(null),
   ]);
+  const consultant = typeOrg === "consultant";
   const cls = (p: Page) => (p === actif ? "actif" : undefined);
   const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 
@@ -31,9 +33,15 @@ export async function CoquilleApp({ actif, children }: { actif: Page; children: 
           <Link href="/tableau-de-bord" className={cls("opportunites")}><IcoGrille />Opportunités</Link>
           <Link href="/tableau-de-bord?vue=sauvegardes" className={cls("sauvegardes")}><IcoSignet />Sauvegardées</Link>
           <Link href="/candidatures" className={cls("candidatures")}><IcoColonnes />Candidatures</Link>
-          <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
-          <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
-          <Link href="/profil" className={cls("profil")}><IcoProfil />Profil de l'organisation</Link>
+          {consultant ? (
+            <Link href="/profil#cv"><IcoDoc />Mon CV</Link>
+          ) : (
+            <>
+              <Link href="/profil/references"><IcoDoc />Fiche de références</Link>
+              <Link href="/profil#registre"><IcoDoc />Documents légaux</Link>
+            </>
+          )}
+          <Link href="/profil" className={cls("profil")}><IcoProfil />{consultant ? "Mon profil" : "Profil de l'organisation"}</Link>
           <Link href="/abonnement" className={cls("abonnement")}><IcoDoc />Abonnement{acces?.mode === "essai" && <span className="pastille-alerte">à activer</span>}</Link>
           {admin && <Link href="/admin" className={cls("admin")}><IcoColonnes />Pilotage (CO ITECH)</Link>}
         </nav>

@@ -1,6 +1,7 @@
 "use server";
 
 import { clientAdmin as clientAdminPaiements } from "@/lib/paiements";
+import { TYPES_PIECES_AUTORISES } from "@/lib/pieces";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -144,7 +145,7 @@ export async function choisirOrganisation(formData: FormData) {
   redirect("/tableau-de-bord");
 }
 
-const PIECES_AUTORISEES = ["rccm", "id_nat", "cnss", "inpp", "onem", "arsp", "agrement", "licence", "certification", "autre"];
+const PIECES_AUTORISEES = TYPES_PIECES_AUTORISES;
 
 export type ProfilComplet = {
   nom: string;

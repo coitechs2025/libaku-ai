@@ -93,7 +93,11 @@ function texteOpportunite(o) {
 
 function texteProfil(org) {
   const mc = (org.keywords ?? []).join(" ");
-  return `${mc} ${mc} ${(org.sectors ?? []).join(" ")} ${(org.technologies ?? []).join(" ")} ${org.description ?? ""}`;
+  // Consultant : son CV complet (titre, formation, experiences) compte aussi dans la comparaison.
+  const cv = org.org_type === "consultant"
+    ? ` ${org.headline ?? ""} ${org.headline ?? ""} ${(org.education ?? []).join(" ")} ${(org.cv_text ?? "").slice(0, 20_000)}`
+    : "";
+  return `${mc} ${mc} ${(org.sectors ?? []).join(" ")} ${(org.technologies ?? []).join(" ")} ${org.description ?? ""}${cv}`;
 }
 
 function scorer(org, opp, ctx) {
@@ -197,7 +201,11 @@ async function chargerContexteOrg(org, idf) {
     piecesValides: new Set((legal ?? []).filter((l) => !l.expires_at || new Date(l.expires_at) > new Date()).map((l) => l.doc_type)),
     vProfil: vecteur(jetons(texteProfil(org)), idf),
     voc: vocabulaire(texteProfil(org)),
-    vRefs: (refs ?? []).map((r) => ({ titre: r.title, vec: vecteur(jetons(`${r.title} ${r.title} ${r.description ?? ""} ${(r.sectors ?? []).join(" ")}`), idf) })),
+    vRefs: [
+      ...(refs ?? []).map((r) => ({ titre: r.title, vec: vecteur(jetons(`${r.title} ${r.title} ${r.description ?? ""} ${(r.sectors ?? []).join(" ")}`), idf) })),
+      // Consultant : son CV tient lieu de liste de references.
+      ...(org.org_type === "consultant" && org.cv_text ? [{ titre: "votre CV", vec: vecteur(jetons(org.cv_text.slice(0, 20_000)), idf) }] : []),
+    ],
   };
 }
 
@@ -207,7 +215,12 @@ async function scorerOrgs(orgs, opps) {
   let n = 0;
   for (const org of orgs) {
     const ctx = await chargerContexteOrg(org, idf);
+    // Consultants : uniquement les missions ouvertes aux consultants individuels ; organisations : le reste.
+    const vise = org.org_type === "consultant"
+      ? (o) => (o.audience ?? "organisation") !== "organisation"
+      : (o) => (o.audience ?? "organisation") !== "consultant";
     const lignes = opps.map((opp, i) => {
+      if (!vise(opp)) return null;
       const r = scorer(org, opp, { ...ctx, vOpp: vOpps[i] });
       return {
         organization_id: org.id,
@@ -217,7 +230,7 @@ async function scorerOrgs(orgs, opps) {
         missing_documents: r.manquantes,
         score_details: r.details,
       };
-    }).filter((l) => l.score >= 25); // sous 25, l'annonce n'est pas proposee
+    }).filter((l) => l && l.score >= 25); // sous 25, l'annonce n'est pas proposee
 
     // Mise a jour du score sans ecraser le statut, le favori ni l'avis du client.
     for (let i = 0; i < lignes.length; i += 200) {

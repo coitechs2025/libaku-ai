@@ -1,12 +1,17 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { organisationActive } from "@/lib/organisation";
+import { SceneAnimee } from "@/components/SceneAnimee";
+import { LogoImage } from "@/components/Logo";
 import { Parcours } from "./Parcours";
+import { ParcoursConsultant } from "./ParcoursConsultant";
 
-export const metadata = { title: "Profil de votre organisation — Libaku AI" };
+export const metadata = { title: "Votre profil — Libaku AI" };
 
-// Etape 2 apres la creation du compte d'acces : le profil de l'organisation.
-export default async function Demarrage() {
+// Etape 2 apres la creation du compte d'acces : choix du type de profil, puis le parcours adapte.
+export default async function Demarrage({ searchParams }: { searchParams: Promise<{ profil?: string }> }) {
+  const { profil } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
@@ -15,12 +20,43 @@ export default async function Demarrage() {
   if (liste.length >= 3) redirect("/tableau-de-bord?limite=1");
 
   const meta = (user.user_metadata ?? {}) as { org_name?: string; full_name?: string };
+
+  if (profil === "consultant") {
+    return <ParcoursConsultant nomInitial={meta.full_name ?? ""} emailInitial={user.email ?? ""} dejaInscrit={liste.length} />;
+  }
+  if (profil === "organisation") {
+    return (
+      <Parcours
+        nomInitial={liste.length === 0 ? meta.org_name ?? "" : ""}
+        membreInitial={meta.full_name ?? ""}
+        emailInitial={user.email ?? ""}
+        dejaInscrit={liste.length}
+      />
+    );
+  }
+
   return (
-    <Parcours
-      nomInitial={liste.length === 0 ? meta.org_name ?? "" : ""}
-      membreInitial={meta.full_name ?? ""}
-      emailInitial={user.email ?? ""}
-      dejaInscrit={liste.length}
-    />
+    <main className="acces choix-profil">
+      <SceneAnimee className="scene" intensite={0.6} />
+      <div className="choix-contenu">
+        <LogoImage hauteur={44} />
+        <h1>Qui êtes-vous ?</h1>
+        <p>Libaku adapte les opportunités à votre situation.</p>
+        <div className="choix-cartes">
+          <Link href="/demarrage?profil=organisation" className="choix-carte">
+            <span className="choix-icone" aria-hidden="true">🏢</span>
+            <b>Une organisation</b>
+            <span>Entreprise, SARL, cabinet, ONG / ASBL, startup, université.</span>
+            <small>Appels d'offres, subventions, appels à projets, programmes d'innovation.</small>
+          </Link>
+          <Link href="/demarrage?profil=consultant" className="choix-carte">
+            <span className="choix-icone" aria-hidden="true">👤</span>
+            <b>Un consultant indépendant</b>
+            <span>Expert individuel, national ou international.</span>
+            <small>Uniquement les missions de consultance individuelle correspondant à votre CV.</small>
+          </Link>
+        </div>
+      </div>
+    </main>
   );
 }

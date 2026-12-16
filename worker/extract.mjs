@@ -97,6 +97,16 @@ async function appelerModele(texte) {
   return bloc.input;
 }
 
+// Public vise par l'annonce : organisations (firmes, cabinets), consultants individuels, ou les deux.
+export function classerAudience(titre, typeAnnonce, parDefaut) {
+  const t = `${titre ?? ""} ${typeAnnonce ?? ""}`;
+  if (/(firme|cabinet|bureau d.?[ée]tudes|consulting firm|soci[ée]t[ée]|entreprise)/i.test(t)) return "organisation";
+  if (/(consultant[e]?s? +(individuel|national|nationale|international|internationale|ind[ée]pendant)|individual consultant|consultance individuelle|expert[e]? +(individuel|national|international))/i.test(t)) return "consultant";
+  if (parDefaut) return parDefaut;
+  if (/(consultant|consultance|consultancy|expert)/i.test(t)) return "tous";
+  return "organisation";
+}
+
 const enDate = (v) => {
   if (!v) return null;
   const d = new Date(v);
@@ -122,6 +132,9 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
     .limit(Math.min(LOT, reste));
   if (error) throw error;
 
+  // Public par defaut de certaines sources (ex. ReliefWeb consultance -> consultants individuels).
+  const { data: srcs } = await db.from("sources").select("id, config");
+  const audienceSources = new Map((srcs ?? []).filter((x) => x.config?.audience).map((x) => [x.id, x.config.audience]));
   let creees = 0;
   const file = [...pages];
   // Compte IA refuse (cle invalide, compte suspendu) : on s'arrete et on laisse les pages en attente.
@@ -144,6 +157,7 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
           opp_type: f.type,
           title: f.titre,
           title_fr: f.titre_fr || null,
+          audience: classerAudience(f.titre_fr || f.titre, f.type, audienceSources.get(page.source_id)),
           attachments_read: ((page.content ?? "").match(/\[PIECE JOINTE/g) ?? []).length,
           issuer: f.organisme,
           countries: f.pays ?? [],

@@ -1,0 +1,237 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { SceneAnimee } from "@/components/SceneAnimee";
+import { LogoImage } from "@/components/Logo";
+import { SECTEURS } from "@/lib/secteurs";
+import { creerConsultant, finaliserConsultant, lireCV } from "../consultant";
+
+const ETAPES = [
+  { n: "01", t: "Votre CV", s: "Lu automatiquement" },
+  { n: "02", t: "Votre profil", s: "Vérifiez et corrigez" },
+  { n: "03", t: "Expertise & alertes", s: "Ce que vous recherchez" },
+];
+const PAYS: [string, string][] = [
+  ["CD", "RDC"], ["CG", "Congo-Brazzaville"], ["RW", "Rwanda"], ["BI", "Burundi"], ["UG", "Ouganda"], ["KE", "Kenya"],
+  ["TZ", "Tanzanie"], ["CM", "Cameroun"], ["CF", "Centrafrique"], ["AO", "Angola"], ["ZM", "Zambie"], ["SN", "Sénégal"],
+  ["CI", "Côte d'Ivoire"], ["BE", "Belgique"], ["FR", "France"],
+];
+const LANGUES = ["Français", "Anglais", "Lingala", "Swahili", "Kikongo", "Tshiluba", "Portugais", "Espagnol", "Arabe"];
+
+export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { nomInitial: string; emailInitial: string; dejaInscrit: number }) {
+  const router = useRouter();
+  const [etape, setEtape] = useState(0);
+  const [erreur, setErreur] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [lecture, setLecture] = useState(false);
+  const [cv, setCv] = useState<File | null>(null);
+  const [luDepuisCV, setLuDepuisCV] = useState(false);
+
+  const [nom, setNom] = useState(nomInitial);
+  const [titre, setTitre] = useState("");
+  const [email, setEmail] = useState(emailInitial);
+  const [telephone, setTelephone] = useState("");
+  const [ville, setVille] = useState("");
+  const [pays, setPays] = useState<string[]>(["CD"]);
+  const [annees, setAnnees] = useState("");
+  const [langues, setLangues] = useState<string[]>([]);
+  const [formation, setFormation] = useState<string[]>([]);
+  const [saisieFormation, setSaisieFormation] = useState("");
+  const [secteurs, setSecteurs] = useState<string[]>([]);
+  const [motsCles, setMotsCles] = useState<string[]>([]);
+  const [saisieMot, setSaisieMot] = useState("");
+  const [resume, setResume] = useState("");
+
+  const bascule = (liste: string[], v: string) => (liste.includes(v) ? liste.filter((x) => x !== v) : [...liste, v]);
+
+  async function choisirCV(f: File | null) {
+    setErreur("");
+    if (!f) return;
+    if (!f.name.toLowerCase().endsWith(".pdf")) { setErreur("Le CV doit être un fichier PDF."); return; }
+    if (f.size > 5 * 1024 * 1024) { setErreur("Le CV dépasse 5 Mo."); return; }
+    setCv(f);
+    setLecture(true);
+    const fd = new FormData();
+    fd.append("cv", f);
+    const r = await lireCV(fd);
+    setLecture(false);
+    if (r.erreur || !r.extrait) { setErreur(r.erreur ?? "Lecture impossible."); return; }
+    const x = r.extrait;
+    if (x.nom) setNom(x.nom);
+    if (x.titre) setTitre(x.titre);
+    if (x.email) setEmail(x.email);
+    if (x.telephone) setTelephone(x.telephone);
+    if (x.ville) setVille(x.ville);
+    if (x.pays.length) setPays(x.pays);
+    if (x.annees !== null) setAnnees(String(x.annees));
+    if (x.langues.length) setLangues(x.langues);
+    if (x.formation.length) setFormation(x.formation);
+    if (x.secteurs.length) setSecteurs(x.secteurs);
+    if (x.motsCles.length) setMotsCles(x.motsCles);
+    if (x.resume) setResume(x.resume);
+    setLuDepuisCV(true);
+    setEtape(1);
+  }
+
+  const manque = [
+    !cv ? "votre CV au format PDF" : "",
+    !nom.trim() ? "votre nom complet" : !titre.trim() ? "votre titre professionnel" : "",
+    motsCles.length < 3 ? "au moins 3 compétences ou mots-clés" : !email.trim() && !telephone.trim() ? "un e-mail ou un numéro WhatsApp" : "",
+  ][etape];
+
+  async function suivant() {
+    if (manque) { setErreur(`Il manque ${manque}.`); return; }
+    setErreur("");
+    if (etape < ETAPES.length - 1) { setEtape(etape + 1); return; }
+    setEnvoi(true);
+    const r = await creerConsultant({
+      nom, titre, telephone, email, ville, pays, annees: annees ? Number(annees) : null,
+      langues, formation, secteurs, motsCles, resume,
+    });
+    if (r.erreur || !r.orgId) { setEnvoi(false); setErreur(r.erreur ?? "Création impossible."); return; }
+    let chemin: string | null = null;
+    if (cv) {
+      chemin = `${r.orgId}/cv.pdf`;
+      const { error } = await createClient().storage.from("cv").upload(chemin, cv, { upsert: true, contentType: "application/pdf" });
+      if (error) chemin = null;
+    }
+    await finaliserConsultant(r.orgId, chemin);
+    router.push("/tableau-de-bord?bienvenue=1");
+  }
+
+  const completude = Math.round(([!!cv, !!nom.trim(), !!titre.trim(), pays.length > 0, langues.length > 0, formation.length > 0, motsCles.length >= 3, !!(email || telephone)].filter(Boolean).length / 8) * 100);
+
+  return (
+    <div className="pc">
+      <aside className="pc-gauche">
+        <SceneAnimee className="scene" intensite={0.6} />
+        <div className="pc-gauche-haut">
+          <div className="pc-marque"><LogoImage hauteur={38} /></div>
+          <p className="pc-sur">{dejaInscrit > 0 ? `Profil n° ${dejaInscrit + 1} sur 3` : "Consultant indépendant"}</p>
+          <ol className="pc-rail">
+            {ETAPES.map((e, i) => (
+              <li key={e.n} className={i === etape ? "en-cours" : i < etape ? "fait" : ""}>
+                <button type="button" onClick={() => i < etape && setEtape(i)} disabled={i > etape}>
+                  <span className="pc-num">{i < etape ? "✓" : e.n}</span>
+                  <span><b>{e.t}</b><small>{e.s}</small></span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="pc-fiche" aria-live="polite">
+          <div className="pc-fiche-tete"><span>FICHE CONSULTANT</span><span>{completude}%</span></div>
+          <div className="pc-jauge"><i style={{ width: `${completude}%` }} /></div>
+          <h3>{nom.trim() || "Votre nom"}</h3>
+          <p className="pc-fiche-sous">{titre || "Titre professionnel"}{annees ? ` · ${annees} ans d'expérience` : ""}</p>
+          <p className="pc-fiche-lieu">{ville}</p>
+          {secteurs.length > 0 && <div className="pc-fiche-puces">{secteurs.slice(0, 4).map((s) => <span key={s}>{s}</span>)}</div>}
+          <dl className="pc-fiche-grille">
+            <div><dt>Compétences</dt><dd>{motsCles.length}</dd></div>
+            <div><dt>Diplômes</dt><dd>{formation.length}</dd></div>
+            <div><dt>Langues</dt><dd>{langues.length}</dd></div>
+            <div><dt>Pays</dt><dd>{pays.length}</dd></div>
+          </dl>
+        </div>
+      </aside>
+
+      <main className="pc-droite">
+        <div className="pc-mobile-progression" aria-hidden="true">{ETAPES.map((e, i) => <i key={e.n} className={i <= etape ? "on" : ""} />)}</div>
+        <div className="pc-contenu">
+          <p className="pc-etape">Étape {etape + 1} sur {ETAPES.length}</p>
+
+          {etape === 0 && (
+            <section>
+              <h1 className="pc-titre">Déposez votre <em>CV</em>, on s'occupe du reste.</h1>
+              <p className="pc-intro">
+                Libaku lit votre CV et remplit votre profil automatiquement : identité, titre, expérience, formation, langues et compétences.
+                Vous ne recevrez ensuite que les <b>missions de consultance individuelle</b> qui correspondent à votre parcours.
+              </p>
+              <label className={`cv-depot ${lecture ? "en-cours" : ""}`}>
+                <input type="file" accept="application/pdf,.pdf" onChange={(e) => choisirCV(e.target.files?.[0] ?? null)} disabled={lecture} />
+                <span className="cv-depot-icone" aria-hidden="true">PDF</span>
+                <b>{lecture ? "Lecture de votre CV…" : cv ? cv.name : "Choisir mon CV (PDF, 5 Mo maximum)"}</b>
+                <small>{cv && !lecture ? "Cliquez pour en choisir un autre" : "Votre CV reste privé : seul vous y avez accès."}</small>
+              </label>
+            </section>
+          )}
+
+          {etape === 1 && (
+            <section>
+              <h1 className="pc-titre">Votre <em>profil</em>, déjà rempli.</h1>
+              <p className="pc-intro">{luDepuisCV ? "Voici ce que nous avons lu dans votre CV. Corrigez ou complétez si besoin." : "Complétez votre profil."}</p>
+              <div className="pc-bloc"><label className="pc-label" htmlFor="c-nom">Nom complet</label>
+                <input id="c-nom" className="pc-grand" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="name" /></div>
+              <div className="pc-bloc"><label className="pc-label" htmlFor="c-titre">Titre professionnel</label>
+                <input id="c-titre" value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Ex. Expert en suivi-évaluation et SIG" /></div>
+              <div className="pc-colonnes">
+                <div className="pc-bloc"><label className="pc-label" htmlFor="c-annees">Années d'expérience</label>
+                  <input id="c-annees" inputMode="numeric" value={annees} onChange={(e) => setAnnees(e.target.value.replace(/\D/g, "").slice(0, 2))} /></div>
+                <div className="pc-bloc"><label className="pc-label" htmlFor="c-ville">Ville</label>
+                  <input id="c-ville" value={ville} onChange={(e) => setVille(e.target.value)} /></div>
+              </div>
+              <fieldset className="pc-bloc"><legend className="pc-label">Langues</legend>
+                <div className="pc-puces">{LANGUES.map((l) => <button type="button" key={l} className={langues.includes(l) ? "pc-puce on" : "pc-puce"} aria-pressed={langues.includes(l)} onClick={() => setLangues(bascule(langues, l))}>{l}</button>)}</div>
+              </fieldset>
+              <div className="pc-bloc">
+                <span className="pc-label">Formation et diplômes</span>
+                <ul className="cv-liste">
+                  {formation.map((f, i) => <li key={i}><span>{f}</span><button type="button" onClick={() => setFormation(formation.filter((_, j) => j !== i))} aria-label={`Retirer ${f}`}>×</button></li>)}
+                </ul>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input value={saisieFormation} onChange={(e) => setSaisieFormation(e.target.value)} placeholder="Ex. Master en statistique, Université de Kinshasa (2012)" style={{ flex: 1 }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && saisieFormation.trim()) { e.preventDefault(); setFormation([...formation, saisieFormation.trim()]); setSaisieFormation(""); } }} />
+                  <button type="button" className="pc-retour" onClick={() => { if (saisieFormation.trim()) { setFormation([...formation, saisieFormation.trim()]); setSaisieFormation(""); } }}>Ajouter</button>
+                </div>
+              </div>
+              <div className="pc-bloc"><label className="pc-label" htmlFor="c-resume">Résumé du profil <span className="pc-option">facultatif</span></label>
+                <textarea id="c-resume" rows={4} maxLength={1500} value={resume} onChange={(e) => setResume(e.target.value)} /></div>
+            </section>
+          )}
+
+          {etape === 2 && (
+            <section>
+              <h1 className="pc-titre">Vos <em>missions</em> idéales.</h1>
+              <p className="pc-intro">Ces compétences servent à choisir les offres qui vous sont envoyées. Retirez celles qui ne vous concernent pas.</p>
+              <div className="pc-bloc">
+                <span className="pc-label">Compétences et mots-clés ({motsCles.length})</span>
+                <div className="pc-puces">{motsCles.map((m) => <button type="button" key={m} className="pc-puce on" onClick={() => setMotsCles(motsCles.filter((x) => x !== m))} aria-label={`Retirer ${m}`}>{m} ×</button>)}</div>
+                <input value={saisieMot} onChange={(e) => setSaisieMot(e.target.value)} placeholder="Ajouter une compétence puis Entrée (ex. KoboToolbox, évaluation finale)"
+                  onKeyDown={(e) => { if ((e.key === "Enter" || e.key === ",") && saisieMot.trim()) { e.preventDefault(); if (!motsCles.includes(saisieMot.trim())) setMotsCles([...motsCles, saisieMot.trim()]); setSaisieMot(""); } }} style={{ marginTop: 10 }} />
+              </div>
+              <div className="pc-bloc">
+                <label className="pc-label" htmlFor="c-secteur">Domaines d'expertise</label>
+                <div className="pc-puces">{secteurs.map((s) => <button type="button" key={s} className="pc-puce on" onClick={() => setSecteurs(secteurs.filter((x) => x !== s))}>{s} ×</button>)}</div>
+                <select id="c-secteur" value="" onChange={(e) => e.target.value && !secteurs.includes(e.target.value) && setSecteurs([...secteurs, e.target.value])} style={{ marginTop: 10 }}>
+                  <option value="">Ajouter un domaine…</option>
+                  {SECTEURS.filter((s) => !secteurs.includes(s.v)).map((s) => <option key={s.v} value={s.v}>{s.v}</option>)}
+                </select>
+              </div>
+              <fieldset className="pc-bloc"><legend className="pc-label">Pays où vous pouvez intervenir</legend>
+                <div className="pc-puces">{PAYS.map(([c, n]) => <button type="button" key={c} className={pays.includes(c) ? "pc-puce on" : "pc-puce"} aria-pressed={pays.includes(c)} onClick={() => setPays(bascule(pays, c))}>{n}</button>)}</div>
+              </fieldset>
+              <div className="pc-colonnes">
+                <div className="pc-bloc"><label className="pc-label" htmlFor="c-email">E-mail pour les alertes</label>
+                  <input id="c-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                <div className="pc-bloc"><label className="pc-label" htmlFor="c-tel">WhatsApp</label>
+                  <input id="c-tel" inputMode="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} placeholder="+243…" /></div>
+              </div>
+            </section>
+          )}
+
+          {erreur && <p className="pc-erreur" role="alert">{erreur}</p>}
+        </div>
+
+        <div className="pc-barre">
+          <button type="button" className="pc-retour" onClick={() => { setErreur(""); setEtape(Math.max(0, etape - 1)); }} disabled={etape === 0 || envoi}>Retour</button>
+          <button type="button" className="pc-suivant" onClick={suivant} disabled={envoi || lecture}>
+            {envoi ? "Création…" : etape < ETAPES.length - 1 ? "Continuer" : "Créer mon profil"}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}

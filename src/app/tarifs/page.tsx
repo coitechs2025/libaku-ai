@@ -13,7 +13,8 @@ const CONTACT = "direction@coitechs.com";
 const mailto = (sujet: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(sujet)}`;
 
 export default function Tarifs() {
-  const publiques = FORMULES.filter((f) => f.publique);
+  const publiques = FORMULES.filter((f) => f.publique && f.code !== "consultant");
+  const consultant = FORMULES.find((f) => f.code === "consultant")!;
   return (
     <div className="lk">
       <header className="lk-nav">
@@ -52,6 +53,16 @@ export default function Tarifs() {
               )}
             </article>
           ))}
+        </div>
+
+        <div className="lk-tarif-consultant">
+          <div>
+            <p className="lk-surtitre" style={{ marginBottom: 8 }}>Consultants indépendants</p>
+            <h2>{consultant.nom} — <span className="lk-degrade">{consultant.prixMensuelUsd} $ / mois</span></h2>
+            <p>Déposez votre CV : Libaku remplit votre profil et vous envoie uniquement les missions de consultance individuelle qui correspondent à votre parcours.</p>
+            <ul>{consultant.inclus.map((x) => <li key={x}>{x}</li>)}</ul>
+          </div>
+          <Link href="/inscription" className="lk-btn lk-btn-primaire">Créer mon profil consultant</Link>
         </div>
 
         <div className="lk-tarifs-notes">

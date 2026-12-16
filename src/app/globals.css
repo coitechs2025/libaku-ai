@@ -601,3 +601,27 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
 .st-essai { background: var(--vert-pale); color: var(--foret); }
 .st-exempt { background: var(--fond-2); color: var(--gris); }
 @media (max-width: 1000px) { .pilotage-tuiles { grid-template-columns: repeat(2, 1fr); } .pilotage-sante { grid-template-columns: repeat(2, 1fr); } }
+
+/* ================= Choix du profil & consultant ================= */
+.choix-profil { min-height: 100vh; display: grid; place-items: center; padding: 40px 20px; position: relative; }
+.choix-contenu { position: relative; z-index: 2; width: min(100%, 860px); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; color: #fff; }
+.choix-contenu h1 { color: #fff; font-size: clamp(30px, 4vw, 44px); margin-top: 18px; }
+.choix-contenu > p { color: var(--menthe); margin: 0 0 18px; }
+.choix-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
+.choix-carte { display: flex; flex-direction: column; gap: 8px; padding: 28px 26px; border-radius: 22px; text-align: left; text-decoration: none; color: var(--encre); background: rgba(255, 255, 255, 0.96); border: 2px solid transparent; transition: transform .2s, border-color .2s; }
+.choix-carte:hover { transform: translateY(-3px); border-color: var(--ambre); }
+.choix-carte b { font-family: var(--titre); font-size: 22px; color: var(--foret); }
+.choix-carte span { font-size: 15px; color: var(--texte-2); }
+.choix-carte small { font-size: 13.5px; color: var(--gris); }
+.choix-icone { font-size: 30px; }
+@media (max-width: 700px) { .choix-cartes { grid-template-columns: 1fr; } }
+.cv-depot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 24px; border-radius: 20px; border: 2px dashed var(--menthe); background: var(--vert-pale); cursor: pointer; text-align: center; transition: border-color .2s; }
+.cv-depot:hover { border-color: var(--vert); }
+.cv-depot.en-cours { opacity: .7; cursor: wait; }
+.cv-depot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cv-depot-icone { width: 56px; height: 64px; border-radius: 8px; background: var(--foret); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.cv-depot b { font-size: 16px; color: var(--foret); }
+.cv-depot small { color: var(--gris); }
+.cv-liste { list-style: none; margin: 8px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cv-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--fond-2); font-size: 14px; }
+.cv-liste button { border: 0; background: none; font-size: 18px; color: var(--gris); cursor: pointer; }
