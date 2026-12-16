@@ -8,7 +8,7 @@ export default function MethodeScore() {
       <p>
         Le score (0 à 100) mesure à quel point une opportunité correspond à votre organisation. Il est calculé de la même
         façon pour toutes les annonces et toutes les organisations, et chaque note est expliquée sur la fiche.
-        Une information absente de l'annonce ne rapporte jamais le maximum : le score reflète ce qui est établi.
+        Une information absente de l'annonce ne rapporte jamais le maximum, et une annonce sans lien réel avec votre métier ne reçoit aucun point de pertinence : le score reflète ce qui est établi.
       </p>
       <h2>1. Pertinence thématique — jusqu'à 45 points</h2>
       <p>

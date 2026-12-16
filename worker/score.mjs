@@ -104,7 +104,8 @@ function scorer(org, opp, ctx) {
   const cos = cosinus(ctx.vProfil, ctx.vOpp);
   const texteOpp = ` ${normaliser(texteOpportunite(opp))} `;
   const exacts = [...new Set((org.keywords ?? []).map(normaliser).filter((k) => k.length > 2 && texteOpp.includes(` ${k}`)))];
-  const pertinence = Math.round(37 * sature(cos, 0.09) + Math.min(8, exacts.length * 3));
+  // Seuil de bruit : sous 0,035 de similarite, deux textes francais n'ont en pratique rien en commun.
+  const pertinence = Math.round(37 * sature(Math.max(0, cos - 0.035), 0.05) + Math.min(8, exacts.length * 3));
   const communs = termesCommuns(ctx.vProfil, ctx.vOpp);
   if (exacts.length) raisons.push(`mots-clés trouvés : ${exacts.slice(0, 3).join(", ")}`);
   else if (communs.length && cos > 0.04) raisons.push(`thèmes communs : ${communs.slice(0, 3).map((t) => ctx.voc.get(t) ?? t).join(", ")}`);
@@ -118,7 +119,7 @@ function scorer(org, opp, ctx) {
     if (c >= 0.08) proches++;
   }
   // Une experience ne compte que si l'annonce touche aussi le metier de l'organisation.
-  const lien = Math.min(1, 0.3 + pertinence / 30);
+  const lien = Math.min(1, pertinence / 25);
   const experience = Math.round((20 * sature(meilleure, 0.1) + Math.min(5, Math.max(0, proches - 1) * 2.5)) * lien);
   if (meilleure >= 0.08) raisons.push(`expérience proche : « ${titreMeilleure.slice(0, 60)} »${proches > 1 ? ` (+${proches - 1})` : ""}`);
   else if (ctx.vRefs.length === 0) raisons.push("aucune référence au profil");
