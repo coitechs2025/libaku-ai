@@ -1,3 +1,4 @@
+import { normaliserEmail } from "@/lib/email";
 import { clientAdmin } from "@/lib/paiements";
 
 export type ResultatCompte = { ok?: true; existe?: true; erreur?: string };
@@ -14,7 +15,7 @@ export async function creerCompte(entree: {
   profil: string; nom: string; organisation: string; email: string; motDePasse: string;
 }): Promise<ResultatCompte> {
   const profil = entree.profil === "consultant" ? "consultant" : "organisation";
-  const email = entree.email.trim().toLowerCase();
+  const email = normaliserEmail(entree.email);
   const nom = entree.nom.trim().slice(0, 120);
   const organisation = entree.organisation.trim().slice(0, 160);
   if (!EMAIL.test(email) || email.length > 200) return { erreur: "Adresse e-mail invalide." };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { normaliserEmail } from "@/lib/email";
 
 // Seul formulaire de connexion de la plateforme (page d'accueil) :
 // mot de passe, ou lien de connexion recu par e-mail.
@@ -46,7 +47,7 @@ export function ConnexionRapide({ connecte, nom, suite, focus }: { connecte: boo
     if (modeLien) {
       const site = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
       const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
+        email: normaliserEmail(email),
         options: { emailRedirectTo: `${site}/auth/callback?next=${encodeURIComponent(destination)}`, shouldCreateUser: false },
       });
       setEnvoi(false);
@@ -54,7 +55,7 @@ export function ConnexionRapide({ connecte, nom, suite, focus }: { connecte: boo
       else setLienEnvoye(true);
       return;
     }
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: motDePasse });
+    const { error } = await supabase.auth.signInWithPassword({ email: normaliserEmail(email), password: motDePasse });
     if (error) {
       setEnvoi(false);
       setErreur(

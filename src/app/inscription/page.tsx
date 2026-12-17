@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { normaliserEmail } from "@/lib/email";
 import type { ResultatCompte } from "@/lib/inscription";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
@@ -32,7 +33,7 @@ function FormulaireInscription() {
   async function renvoyer() {
     setRenvoi("");
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
-    const { error } = await createClient().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${siteUrl}/auth/callback` } });
+    const { error } = await createClient().auth.resend({ type: "signup", email: normaliserEmail(email), options: { emailRedirectTo: `${siteUrl}/auth/callback` } });
     setRenvoi(error ? (error.message.includes("rate") || error.status === 429 ? "Trop d'envois rapprochés. Réessayez dans quelques minutes." : error.message) : "Nouveau lien envoyé.");
     setAttente(60);
   }
@@ -49,7 +50,7 @@ function FormulaireInscription() {
       return;
     }
     setEtat("envoi");
-    const adresse = email.trim().toLowerCase();
+    const adresse = normaliserEmail(email);
     const destination = `/demarrage?profil=${profil}`;
     const supabase = createClient();
     let r: ResultatCompte;

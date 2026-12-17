@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { normaliserEmail } from "@/lib/email";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 
@@ -15,7 +16,7 @@ export default function MotDePasseOublie() {
     e.preventDefault();
     setEtat("envoi");
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
-    const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+    const { error } = await createClient().auth.resetPasswordForEmail(normaliserEmail(email), {
       redirectTo: `${siteUrl}/auth/callback?next=/nouveau-mot-de-passe`,
     });
     if (error) { setEtat("erreur"); setMessage(error.message); } else setEtat("envoye");
