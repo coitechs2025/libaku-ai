@@ -43,6 +43,15 @@ const DIPLOME = /\b(doctorat|ph\.?\s?d|master|mast[eè]re|msc|m\.sc|mba|licence|
 const TITRE = /\b(consultant|consultante|expert|experte|ingenieur|ingénieur|specialiste|spécialiste|manager|charge|chargé|chargée|analyste|coordinat|coordonnat|developpeur|développeur|geomaticien|géomaticien|economiste|économiste|juriste|medecin|médecin|chercheur|chercheuse|formateur|formatrice|gestionnaire|directeur|directrice|officer|advisor|conseiller|conseillère|evaluat|évaluat|statisticien|architecte|comptable|auditeur|auditrice)\b/i;
 const ENTETES_RESUME = /^(profil|profil professionnel|resume|résumé|summary|professional summary|a propos|à propos|about me|objectif|presentation|présentation)\b/i;
 
+// Titre de rubrique d'un CV (« I. IDENTITÉ », « 2. Formation », « EXPÉRIENCES PROFESSIONNELLES »…) : jamais un nom.
+const RUBRIQUES = /^(identit|etat civil|état civil|renseignements|informations personnelles|personal|coordonn|formation|education|études|etudes|parcours|experience|expérience|competence|compétence|skills|langue|language|reference|référence|objectif|profil|loisirs|centres? d.int|hobbies|publications?|distinctions?|certifications?|aptitudes|connaissances|realisations|réalisations|projets|activites|activités|divers|annexes?|curriculum)/i;
+function estRubrique(ligne: string) {
+  const l = ligne.trim();
+  if (/^([IVXLC]+|\d{1,2}|[A-H])\s*[.)\-–:]\s*\S/.test(l)) return true; // numerotation : I. / 2) / A -
+  const sansNum = l.replace(/^([IVXLC]+|\d{1,2}|[A-H])\s*[.)\-–:]\s*/, "");
+  return RUBRIQUES.test(sansAccent(sansNum)) || RUBRIQUES.test(sansNum);
+}
+
 export function analyserCV(texteBrut: string): CVExtrait {
   const texte = texteBrut.replace(/ /g, " ").replace(/[ \t]+/g, " ");
   const lignes = texte.split(/\n/).map((l) => l.trim()).filter(Boolean);
@@ -51,13 +60,26 @@ export function analyserCV(texteBrut: string): CVExtrait {
   const email = (texte.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) ?? [""])[0];
   const telephone = ((texte.match(/(\+?243|00243|\b0)[\s.-]?\d{2,3}[\s.-]?\d{3}[\s.-]?\d{3,4}/) ?? texte.match(/\+\d[\d\s.-]{7,16}\d/)) ?? [""])[0].replace(/[\s.-]/g, "");
 
-  // Nom : premiere ligne courte composee de 2 a 4 mots, sans chiffres ni contact.
-  const debut = lignes.slice(0, 12);
-  const nom = debut.find((l) => {
+  // Nom : d'abord les champs explicites (« Nom : … », « Prénom : … »), frequents dans les CV francophones ;
+  // sinon la premiere ligne courte de 2 a 5 mots qui n'est ni un titre de rubrique, ni un contact.
+  const debut = lignes.slice(0, 15);
+  const champ = (motif: RegExp) => {
+    for (const l of lignes.slice(0, 40)) {
+      const m = l.match(motif);
+      if (m && m[1] && !/[\d@]/.test(m[1]) && m[1].trim().length >= 2 && m[1].trim().length <= 60) return m[1].trim().replace(/[.;,]+$/, "");
+    }
+    return "";
+  };
+  const nomComplet = champ(/^(?:noms?\s+(?:et|&)\s+pr[ée]noms?|nom\s+complet|full\s+name|name)\s*[:\-–]\s*(.+)$/i);
+  const nomFamille = champ(/^(?:noms?|nom\s+de\s+famille|surname|last\s+name)\s*[:\-–]\s*(.+)$/i);
+  const prenom = champ(/^(?:pr[ée]noms?|post-?noms?|first\s+name|given\s+names?)\s*[:\-–]\s*(.+)$/i);
+  const nomChamps = nomComplet || [prenom, nomFamille].filter(Boolean).join(" ");
+  const nom = nomChamps || (debut.find((l) => {
     const mots = l.split(/\s+/);
     return mots.length >= 2 && mots.length <= 5 && l.length <= 50 && !/[\d@:/|]/.test(l)
+      && !estRubrique(l)
       && !/\b(curriculum|vitae|cv|resume|profil|adresse|address|contact)\b/i.test(l);
-  }) ?? "";
+  }) ?? "");
   const titre = debut.find((l) => l !== nom && TITRE.test(l) && l.length <= 110 && !/@/.test(l)) ?? "";
 
   const ville = VILLES.find((v) => norm.includes(sansAccent(v))) ?? "";
