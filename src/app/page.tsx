@@ -10,7 +10,7 @@ import { SECTEURS } from "@/lib/secteurs";
 import { ETAPES_PLATEFORME, FAMILLES_OPPORTUNITES, FONCTIONNALITES, SECTEURS_VITRINE, SOURCES_VITRINE } from "@/lib/vitrine";
 import "./accueil.css";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://wealthy-peachpuff-butterfly-31.hostingersite.com";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://libakuai.com";
 const EDITEUR = "C&O ITECH SOLUTIONS";
 const DESCRIPTION =
   "LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats stratégiques du monde entier pour vous permettre de ne manquer aucune opportunité.";

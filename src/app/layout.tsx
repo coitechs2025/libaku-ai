@@ -6,7 +6,7 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://wealthy-peachpuff-butterfly-31.hostingersite.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://libakuai.com"),
   title: "LIBAKU AI — Veille intelligente des opportunités internationales",
   description:
     "LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats stratégiques du monde entier.",
