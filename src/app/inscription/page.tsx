@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { creerCompte } from "./actions";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 import { AmbianceOpportunites } from "@/components/AmbianceOpportunites";
@@ -16,7 +17,6 @@ export default function Inscription() {
 }
 
 function FormulaireInscription() {
-  const router = useRouter();
   const initial = useSearchParams().get("profil");
   const [profil, setProfil] = useState<Profil | null>(initial === "consultant" || initial === "organisation" ? initial : null);
   const [etat, setEtat] = useState<"saisie" | "envoi" | "confirmer" | "erreur" | "existe">("saisie");
@@ -49,28 +49,31 @@ function FormulaireInscription() {
       return;
     }
     setEtat("envoi");
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
-    const { data, error } = await createClient().auth.signUp({
-      email: email.trim(),
-      password: motDePasse,
-      options: {
-        emailRedirectTo: `${siteUrl}/auth/callback`,
-        data: {
-          full_name: String(f.get("nom_membre") ?? "").trim(),
-          org_name: profil === "organisation" ? String(f.get("organisation") ?? "").trim() : "",
-          profil_type: profil,
-        },
-      },
-    });
-    if (error) {
+    const adresse = email.trim().toLowerCase();
+    const destination = `/demarrage?profil=${profil}`;
+    const supabase = createClient();
+    let r: Awaited<ReturnType<typeof creerCompte>>;
+    try {
+      r = await creerCompte({
+        profil: profil ?? "organisation",
+        nom: String(f.get("nom_membre") ?? ""),
+        organisation: String(f.get("organisation") ?? ""),
+        email: adresse,
+        motDePasse,
+        piege: String(f.get("site_web") ?? ""),
+      });
+    } catch {
       setEtat("erreur");
-      setMessage(error.message.includes("already") ? "Un compte existe déjà avec cette adresse. Connectez-vous." : error.message);
+      setMessage("Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.");
       return;
     }
-    // Adresse deja inscrite : Supabase repond "succes" sans envoyer d'e-mail (identities vide).
-    if (data.user && (data.user.identities ?? []).length === 0) { setEtat("existe"); return; }
-    if (data.session) router.push(`/demarrage?profil=${profil}`);
-    else { setEtat("confirmer"); setAttente(60); }
+    if (r.erreur) { setEtat("erreur"); setMessage(r.erreur); return; }
+    // Compte cree, ou deja existant : on ouvre la session avec le mot de passe saisi.
+    const { error } = await supabase.auth.signInWithPassword({ email: adresse, password: motDePasse });
+    if (!error) { window.location.assign(destination); return; }
+    if (r.existe) { setEtat("existe"); return; }
+    setEtat("erreur");
+    setMessage("Compte créé, mais la connexion automatique a échoué. Connectez-vous avec votre e-mail et votre mot de passe.");
   }
 
   return (
@@ -112,7 +115,7 @@ function FormulaireInscription() {
           <div className="carte attente-carte">
             <div className="attente-cle" aria-hidden="true"><span>🔑</span></div>
             <h2>Vous avez déjà un compte</h2>
-            <p>L'adresse <strong>{email}</strong> est déjà inscrite sur Libaku. Connectez-vous : vous pourrez ensuite ajouter un profil {profil === "consultant" ? "consultant" : "d'organisation"} depuis votre espace.</p>
+            <p>L'adresse <strong>{email}</strong> est déjà inscrite sur Libaku, avec un autre mot de passe. Connectez-vous avec votre mot de passe habituel, ou choisissez-en un nouveau : vous pourrez ensuite ajouter un profil {profil === "consultant" ? "consultant" : "d'organisation"} depuis votre espace.</p>
             <div className="attente-actions">
               <Link className="btn btn-ambre" href={`/?connexion=1&suite=${encodeURIComponent(`/demarrage?profil=${profil}`)}`}>Me connecter</Link>
               <Link className="btn btn-blanc" href="/mot-de-passe-oublie">Mot de passe oublié</Link>
@@ -152,6 +155,7 @@ function FormulaireInscription() {
             )}
             <div className="champ"><label htmlFor="nom_membre">{profil === "organisation" ? "Votre nom" : "Nom complet"}</label><input id="nom_membre" name="nom_membre" required autoComplete="name" /></div>
             <div className="champ"><label htmlFor="email">{profil === "organisation" ? "Adresse e-mail professionnelle" : "Adresse e-mail"}</label><input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={profil === "organisation" ? "nom@entreprise.cd" : "prenom.nom@gmail.com"} /></div>
+            <input type="text" name="site_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="champ-piege" />
             <div className="grille-champs">
               <div className="champ"><label htmlFor="mot_de_passe">Mot de passe</label><input id="mot_de_passe" name="mot_de_passe" type="password" required minLength={8} autoComplete="new-password" /><small>8 caractères minimum.</small></div>
               <div className="champ"><label htmlFor="confirmation">Confirmer</label><input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="new-password" /></div>
