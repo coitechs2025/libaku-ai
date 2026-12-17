@@ -7,7 +7,7 @@ import "../accueil.css";
 
 export const metadata: Metadata = {
   title: "Tarifs — LIBAKU AI",
-  description: "Trois formules pour les organisations (10, 13, 17 $ par mois) et trois pour les consultants indépendants (3, 5, 7 $ par mois).",
+  description: "Trois formules pour les organisations (10, 13, 17 $ par mois) et trois pour les particuliers : consultants, enseignants, chercheurs, étudiants (3, 5, 7 $ par mois).",
 };
 
 function Carte({ f, vedette }: { f: Formule; vedette: boolean }) {
@@ -54,7 +54,7 @@ export default async function Tarifs({ searchParams }: { searchParams: Promise<{
         </div>
         {pilote && (
           <div className="lk-pilote" role="note">
-            <b>Phase pilote : tout est gratuit.</b> Pendant le pilote, organisations et consultants profitent de tout le service sans payer.
+            <b>Phase pilote : tout est gratuit.</b> Pendant le pilote, organisations et particuliers profitent de tout le service sans payer.
             Les tarifs ci-dessous s'appliqueront après le pilote ; vous serez prévenu avant.
             <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer gratuitement</Link>
           </div>
@@ -62,12 +62,12 @@ export default async function Tarifs({ searchParams }: { searchParams: Promise<{
 
         <nav className="lk-bascule" aria-label="Choisir le type de profil">
           <Link href="/tarifs" className={!consultants ? "on" : ""} aria-current={!consultants ? "page" : undefined}>Organisations</Link>
-          <Link href="/tarifs?pour=consultants" className={consultants ? "on" : ""} aria-current={consultants ? "page" : undefined}>Consultants indépendants</Link>
+          <Link href="/tarifs?pour=consultants" className={consultants ? "on" : ""} aria-current={consultants ? "page" : undefined}>Particuliers</Link>
         </nav>
 
         <p className="lk-tarifs-intro">
           {consultants
-            ? "Déposez votre CV : Libaku vous envoie uniquement les missions de consultance individuelle qui vous correspondent."
+            ? "Consultants, enseignants, chercheurs et étudiants : déposez votre CV, Libaku vous envoie les missions, bourses et appels de recherche qui vous correspondent."
             : "Entreprises, SARL, cabinets, ONG / ASBL, startups et universités."}
         </p>
 

@@ -7,11 +7,12 @@ import { SceneAnimee } from "@/components/SceneAnimee";
 import { LogoImage } from "@/components/Logo";
 import { SECTEURS } from "@/lib/secteurs";
 import { creerConsultant, finaliserConsultant, lireCV } from "../consultant";
+import { INTERETS, INTERETS_PAR_DEFAUT, PROFILS_INDIVIDUELS, type Interet, type ProfilIndividuel } from "@/lib/individus";
 
 const ETAPES = [
   { n: "01", t: "Votre CV", s: "Lu automatiquement" },
   { n: "02", t: "Votre profil", s: "Vérifiez et corrigez" },
-  { n: "03", t: "Expertise & alertes", s: "Ce que vous recherchez" },
+  { n: "03", t: "Vos recherches", s: "Missions, bourses, recherche" },
 ];
 const PAYS: [string, string][] = [
   ["CD", "RDC"], ["CG", "Congo-Brazzaville"], ["RW", "Rwanda"], ["BI", "Burundi"], ["UG", "Ouganda"], ["KE", "Kenya"],
@@ -20,8 +21,12 @@ const PAYS: [string, string][] = [
 ];
 const LANGUES = ["Français", "Anglais", "Lingala", "Swahili", "Kikongo", "Tshiluba", "Portugais", "Espagnol", "Arabe"];
 
-export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { nomInitial: string; emailInitial: string; dejaInscrit: number }) {
+export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emailInitial, dejaInscrit }: { publicVise?: "consultant" | "academique"; nomInitial: string; emailInitial: string; dejaInscrit: number }) {
   const router = useRouter();
+  const academique = publicVise === "academique";
+  const [profilIndividuel, setProfilIndividuel] = useState<ProfilIndividuel>(academique ? "enseignant_chercheur" : "consultant");
+  const [interets, setInterets] = useState<Interet[]>(INTERETS_PAR_DEFAUT[academique ? "enseignant_chercheur" : "consultant"]);
+  const choisirProfil = (p: ProfilIndividuel) => { setProfilIndividuel(p); setInterets(INTERETS_PAR_DEFAUT[p]); };
   const [etape, setEtape] = useState(0);
   const [erreur, setErreur] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -78,7 +83,7 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
   const manque = [
     !cv ? "votre CV au format PDF" : "",
     !nom.trim() ? "votre nom complet" : !titre.trim() ? "votre titre professionnel" : "",
-    motsCles.length < 3 ? "au moins 3 compétences ou mots-clés" : !email.trim() && !telephone.trim() ? "un e-mail ou un numéro WhatsApp" : "",
+    interets.length === 0 ? "au moins un type d'opportunité recherché" : motsCles.length < 3 ? "au moins 3 compétences ou mots-clés" : !email.trim() && !telephone.trim() ? "un e-mail ou un numéro WhatsApp" : "",
   ][etape];
 
   async function suivant() {
@@ -88,7 +93,7 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
     setEnvoi(true);
     const r = await creerConsultant({
       nom, titre, telephone, email, ville, pays, annees: annees ? Number(annees) : null,
-      langues, formation, secteurs, motsCles, resume,
+      langues, formation, secteurs, motsCles, resume, profilIndividuel, interets,
     });
     if (r.erreur || !r.orgId) { setEnvoi(false); setErreur(r.erreur ?? "Création impossible."); return; }
     let chemin: string | null = null;
@@ -109,7 +114,7 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
         <SceneAnimee className="scene" intensite={0.6} />
         <div className="pc-gauche-haut">
           <div className="pc-marque"><LogoImage hauteur={38} /></div>
-          <p className="pc-sur">{dejaInscrit > 0 ? `Profil n° ${dejaInscrit + 1} sur 3` : "Consultant indépendant"}</p>
+          <p className="pc-sur">{dejaInscrit > 0 ? `Profil n° ${dejaInscrit + 1} sur 3` : PROFILS_INDIVIDUELS.find((p) => p.code === profilIndividuel)?.nom}</p>
           <ol className="pc-rail">
             {ETAPES.map((e, i) => (
               <li key={e.n} className={i === etape ? "en-cours" : i < etape ? "fait" : ""}>
@@ -122,7 +127,7 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
           </ol>
         </div>
         <div className="pc-fiche" aria-live="polite">
-          <div className="pc-fiche-tete"><span>FICHE CONSULTANT</span><span>{completude}%</span></div>
+          <div className="pc-fiche-tete"><span>{academique ? "FICHE PERSONNELLE" : "FICHE CONSULTANT"}</span><span>{completude}%</span></div>
           <div className="pc-jauge"><i style={{ width: `${completude}%` }} /></div>
           <h3>{nom.trim() || "Votre nom"}</h3>
           <p className="pc-fiche-sous">{titre || "Titre professionnel"}{annees ? ` · ${annees} ans d'expérience` : ""}</p>
@@ -147,7 +152,9 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
               <h1 className="pc-titre">Déposez votre <em>CV</em>, on s'occupe du reste.</h1>
               <p className="pc-intro">
                 Libaku lit votre CV et remplit votre profil automatiquement : identité, titre, expérience, formation, langues et compétences.
-                Vous ne recevrez ensuite que les <b>missions de consultance individuelle</b> qui correspondent à votre parcours.
+                {academique
+                  ? <>Vous recevrez ensuite les <b>bourses, appels de recherche et fellowships</b> qui correspondent à votre parcours.</>
+                  : <>Vous ne recevrez ensuite que les <b>missions de consultance individuelle</b> qui correspondent à votre parcours.</>}
               </p>
               <label className={`cv-depot ${lecture ? "en-cours" : ""}`}>
                 <input type="file" accept="application/pdf,.pdf" onChange={(e) => choisirCV(e.target.files?.[0] ?? null)} disabled={lecture} />
@@ -193,8 +200,21 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
 
           {etape === 2 && (
             <section>
-              <h1 className="pc-titre">Vos <em>missions</em> idéales.</h1>
-              <p className="pc-intro">Ces compétences servent à choisir les offres qui vous sont envoyées. Retirez celles qui ne vous concernent pas.</p>
+              <h1 className="pc-titre">Vos <em>opportunités</em> idéales.</h1>
+              <p className="pc-intro">Dites-nous qui vous êtes et ce que vous cherchez : Libaku ne vous montrera que cela.</p>
+              <fieldset className="pc-bloc"><legend className="pc-label">Je suis</legend>
+                <div className="pc-puces">{PROFILS_INDIVIDUELS.map((p) => (
+                  <button type="button" key={p.code} className={profilIndividuel === p.code ? "pc-puce on" : "pc-puce"} aria-pressed={profilIndividuel === p.code} onClick={() => choisirProfil(p.code)} title={p.aide}>{p.nom}</button>
+                ))}</div>
+              </fieldset>
+              <fieldset className="pc-bloc"><legend className="pc-label">Je recherche <span className="pc-option">plusieurs choix possibles</span></legend>
+                <div className="pc-choix-interets">{INTERETS.map((i) => (
+                  <button type="button" key={i.code} className={interets.includes(i.code) ? "pc-interet on" : "pc-interet"} aria-pressed={interets.includes(i.code)}
+                    onClick={() => setInterets(interets.includes(i.code) ? interets.filter((x) => x !== i.code) : [...interets, i.code])}>
+                    <b>{i.nom}</b><small>{i.aide}</small>
+                  </button>
+                ))}</div>
+              </fieldset>
               <div className="pc-bloc">
                 <span className="pc-label">Compétences et mots-clés ({motsCles.length})</span>
                 <div className="pc-puces">{motsCles.map((m) => <button type="button" key={m} className="pc-puce on" onClick={() => setMotsCles(motsCles.filter((x) => x !== m))} aria-label={`Retirer ${m}`}>{m} ×</button>)}</div>
@@ -202,14 +222,14 @@ export function ParcoursConsultant({ nomInitial, emailInitial, dejaInscrit }: { 
                   onKeyDown={(e) => { if ((e.key === "Enter" || e.key === ",") && saisieMot.trim()) { e.preventDefault(); if (!motsCles.includes(saisieMot.trim())) setMotsCles([...motsCles, saisieMot.trim()]); setSaisieMot(""); } }} style={{ marginTop: 10 }} />
               </div>
               <div className="pc-bloc">
-                <label className="pc-label" htmlFor="c-secteur">Domaines d'expertise</label>
+                <label className="pc-label" htmlFor="c-secteur">{academique ? "Domaines d'études ou de recherche" : "Domaines d'expertise"}</label>
                 <div className="pc-puces">{secteurs.map((s) => <button type="button" key={s} className="pc-puce on" onClick={() => setSecteurs(secteurs.filter((x) => x !== s))}>{s} ×</button>)}</div>
                 <select id="c-secteur" value="" onChange={(e) => e.target.value && !secteurs.includes(e.target.value) && setSecteurs([...secteurs, e.target.value])} style={{ marginTop: 10 }}>
                   <option value="">Ajouter un domaine…</option>
                   {SECTEURS.filter((s) => !secteurs.includes(s.v)).map((s) => <option key={s.v} value={s.v}>{s.v}</option>)}
                 </select>
               </div>
-              <fieldset className="pc-bloc"><legend className="pc-label">Pays où vous pouvez intervenir</legend>
+              <fieldset className="pc-bloc"><legend className="pc-label">{academique ? "Pays qui vous intéressent" : "Pays où vous pouvez intervenir"}</legend>
                 <div className="pc-puces">{PAYS.map(([c, n]) => <button type="button" key={c} className={pays.includes(c) ? "pc-puce on" : "pc-puce"} aria-pressed={pays.includes(c)} onClick={() => setPays(bascule(pays, c))}>{n}</button>)}</div>
               </fieldset>
               <div className="pc-colonnes">

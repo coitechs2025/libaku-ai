@@ -11,11 +11,13 @@ const MAX_PAR_JOUR = Number(process.env.EXTRACT_MAX_PER_DAY ?? 200);
 const PARALLELE = Number(process.env.EXTRACT_PARALLEL ?? 4);
 
 const CONSIGNE = `Tu es l'assistant d'extraction de Libaku AI. On te donne le texte d'une page web
-qui peut contenir un appel d'offres, une subvention ou un appel a l'innovation.
+qui peut contenir un appel d'offres, une subvention, un appel a l'innovation, une bourse ou un appel de recherche.
 Remplis l'outil "enregistrer_fiche" ; signification des champs :
 {
   "est_opportunite": boolean,            // false si la page n'est pas une opportunite ouverte
-  "famille": "marche" | "subvention" | "innovation",
+  "famille": "marche" | "subvention" | "innovation" | "bourse" | "recherche",
+                                         // bourse : bourse d'etudes, de master, doctorale, postdoctorale, de mobilite, pour des personnes
+                                         // recherche : appel a projets ou subvention de recherche, fellowship ou residence de chercheurs
   "type": string|null,                   // AO, RFP, RFQ, AMI, EOI, grant, prix, accelerateur...
   "titre": string,                      // titre d'origine, tel qu'ecrit
   "titre_fr": string,                    // titre en francais (traduit si la page n'est pas en francais)
@@ -43,6 +45,8 @@ Le texte peut contenir des pieces jointes apres la mention [PIECE JOINTE] (DAO, 
 utilise-les, en particulier pour la date limite, les montants, les criteres et les documents requis.
 Le resume_fr et le titre_fr sont toujours en francais, quelle que soit la langue de la page.
 Une offre d'emploi salarie n'est pas une opportunite (sauf mission de consultance ou prestation de services).
+Une bourse (etudes, master, doctorat, postdoc, mobilite) et un appel de recherche SONT des opportunites :
+famille "bourse" ou "recherche", et organisations_eligibles indique le public (ex. ["etudiant", "chercheur", "enseignant"]).
 Une page de liste, d'actualite ou d'accueil sans appel precis n'est pas une opportunite.
 Regle absolue : si une information n'est pas ecrite dans la page, mets null ou [] ; n'invente rien.`;
 
@@ -55,7 +59,7 @@ const SCHEMA_FICHE = {
   type: "object",
   properties: {
     est_opportunite: { type: "boolean" },
-    famille: { type: "string", enum: ["marche", "subvention", "innovation"] },
+    famille: { type: "string", enum: ["marche", "subvention", "innovation", "bourse", "recherche"] },
     type: SN, titre: S, titre_fr: S, organisme: SN, pays: L, secteurs: L,
     montant_min: NN, montant_max: NN, devise: SN, date_limite: SN, date_publication: SN,
     documents_requis: L, organisations_eligibles: L, cofinancement_pct: NN, duree_mois: NN,
@@ -147,7 +151,7 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
       const empreinte = sha256(
         `${normaliser(f.organisme ?? "")}|${normaliser(f.titre)}|${deadline?.slice(0, 10) ?? ""}`
       );
-      const famille = ["marche", "subvention", "innovation"].includes(f.famille)
+      const famille = ["marche", "subvention", "innovation", "bourse", "recherche"].includes(f.famille)
         ? f.famille
         : "marche";
       const fiche = {

@@ -23,8 +23,8 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
   // Le type choisi a l'inscription s'applique au premier profil (y compris apres le lien de confirmation).
   const profil = profilDemande ?? (liste.length === 0 ? meta.profil_type : undefined);
 
-  if (profil === "consultant") {
-    return <ParcoursConsultant nomInitial={meta.full_name ?? ""} emailInitial={user.email ?? ""} dejaInscrit={liste.length} />;
+  if (profil === "consultant" || profil === "academique") {
+    return <ParcoursConsultant publicVise={profil} nomInitial={meta.full_name ?? ""} emailInitial={user.email ?? ""} dejaInscrit={liste.length} />;
   }
   if (profil === "organisation") {
     return (
@@ -40,11 +40,11 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
   return (
     <main className="acces choix-profil">
       <SceneAnimee className="scene" intensite={0.6} />
-      <div className="choix-contenu">
+      <div className="choix-contenu" style={{ width: "min(100%, 1040px)" }}>
         <LogoImage hauteur={44} />
         <h1>Qui êtes-vous ?</h1>
         <p>Libaku adapte les opportunités à votre situation.</p>
-        <div className="choix-cartes">
+        <div className="choix-cartes inscription-choix">
           <Link href="/demarrage?profil=organisation" className="choix-carte">
             <span className="choix-icone" aria-hidden="true">🏢</span>
             <b>Une organisation</b>
@@ -52,10 +52,16 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
             <small>Appels d'offres, subventions, appels à projets, programmes d'innovation.</small>
           </Link>
           <Link href="/demarrage?profil=consultant" className="choix-carte">
-            <span className="choix-icone" aria-hidden="true">👤</span>
+            <span className="choix-icone" aria-hidden="true">💼</span>
             <b>Un consultant indépendant</b>
             <span>Expert individuel, national ou international.</span>
-            <small>Uniquement les missions de consultance individuelle correspondant à votre CV.</small>
+            <small>Missions de consultance individuelle correspondant à votre CV.</small>
+          </Link>
+          <Link href="/demarrage?profil=academique" className="choix-carte">
+            <span className="choix-icone" aria-hidden="true">🎓</span>
+            <b>Un enseignant, chercheur ou étudiant</b>
+            <span>Professeur, chercheur, doctorant, étudiant.</span>
+            <small>Bourses, appels de recherche et fellowships correspondant à votre parcours.</small>
           </Link>
         </div>
       </div>

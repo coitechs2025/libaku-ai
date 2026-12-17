@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { COOKIE_ORG } from "@/lib/organisation";
 import { analyserCV, texteDuPdf, type CVExtrait } from "@/lib/cv";
 import { clientAdmin } from "@/lib/paiements";
+import { interetsValides, profilIndividuelValide, INTERETS_PAR_DEFAUT } from "@/lib/individus";
 
 const MAX_CV = 5 * 1024 * 1024;
 
@@ -32,6 +33,7 @@ export async function lireCV(formData: FormData): Promise<{ extrait?: CVExtrait;
 export type ProfilConsultant = {
   nom: string; titre: string; telephone: string; email: string; ville: string; pays: string[];
   annees: number | null; langues: string[]; formation: string[]; secteurs: string[]; motsCles: string[]; resume: string;
+  profilIndividuel?: string; interets?: string[];
 };
 
 // 2. Creation du profil consultant (une « organisation » de type consultant, sans pieces legales).
@@ -58,6 +60,8 @@ export async function creerConsultant(p: ProfilConsultant): Promise<{ orgId?: st
     alert_email: p.email.trim() || user.email,
     whatsapp_number: p.telephone.trim() || null,
     onboarding_completed_at: new Date().toISOString(),
+    profil_individuel: profilIndividuelValide(p.profilIndividuel),
+    interets: interetsValides(p.interets).length ? interetsValides(p.interets) : INTERETS_PAR_DEFAUT[profilIndividuelValide(p.profilIndividuel)],
   }).eq("id", orgId as string);
   if (e2) return { erreur: e2.message };
 

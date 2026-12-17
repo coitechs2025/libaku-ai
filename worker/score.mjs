@@ -94,10 +94,31 @@ function texteOpportunite(o) {
 function texteProfil(org) {
   const mc = (org.keywords ?? []).join(" ");
   // Consultant : son CV complet (titre, formation, experiences) compte aussi dans la comparaison.
-  const cv = org.org_type === "consultant"
+  const cv = org.org_type === "consultant" // tout profil individuel (consultant, enseignant-chercheur, etudiant)
     ? ` ${org.headline ?? ""} ${org.headline ?? ""} ${(org.education ?? []).join(" ")} ${(org.cv_text ?? "").slice(0, 20_000)}`
     : "";
   return `${mc} ${mc} ${(org.sectors ?? []).join(" ")} ${(org.technologies ?? []).join(" ")} ${org.description ?? ""}${cv}`;
+}
+
+const INDIVIDUS = {
+  consultant: ["consultant", "expert", "individu", "particulier", "freelance", "independant"],
+  enseignant_chercheur: ["chercheur", "researcher", "enseignant", "professeur", "academi", "scientifique", "scientist", "postdoc", "doctor", "phd", "individu", "faculty", "lecturer"],
+  etudiant: ["etudiant", "student", "doctorant", "master", "licence", "jeune", "youth", "graduate", "phd", "individu", "candidat"],
+};
+
+// Public vise selon le profil : chaque profil individuel choisit ce qu'il recoit (missions, recherche, bourses).
+export function estVisee(org, o) {
+  const fam = o.family ?? "marche";
+  const aud = o.audience ?? "organisation";
+  if (org.org_type === "consultant") {
+    const interets = (org.interets ?? []).length ? org.interets : ["missions"];
+    if (fam === "bourse") return interets.includes("bourses");
+    if (fam === "recherche") return interets.includes("recherche");
+    return interets.includes("missions") && aud !== "organisation";
+  }
+  if (fam === "bourse") return false;
+  if (fam === "recherche") return ["universite", "ong"].includes(org.org_type ?? "");
+  return aud !== "consultant";
 }
 
 function scorer(org, opp, ctx) {
@@ -137,8 +158,10 @@ function scorer(org, opp, ctx) {
 
   const types = (opp.eligible_org_types ?? []).map(normaliser);
   const typeOrg = normaliser(org.org_type ?? "");
+  // Profils individuels : reconnus sous plusieurs noms dans les annonces.
+  const motsIndividu = org.org_type === "consultant" ? INDIVIDUS[org.profil_individuel ?? "consultant"] ?? INDIVIDUS.consultant : [];
   if (!types.length) eligibilite += 3;
-  else if (typeOrg && types.some((t) => t.includes(typeOrg) || typeOrg.includes(t))) eligibilite += 6;
+  else if (typeOrg && types.some((t) => t.includes(typeOrg) || typeOrg.includes(t) || motsIndividu.some((m) => t.includes(m)))) eligibilite += 6;
   else { raisons.push("type d'organisation non visé"); plafonds.push(40); }
 
   const exigees = normaliser((opp.required_documents ?? []).join(" "));
@@ -215,10 +238,7 @@ async function scorerOrgs(orgs, opps) {
   let n = 0;
   for (const org of orgs) {
     const ctx = await chargerContexteOrg(org, idf);
-    // Consultants : uniquement les missions ouvertes aux consultants individuels ; organisations : le reste.
-    const vise = org.org_type === "consultant"
-      ? (o) => (o.audience ?? "organisation") !== "organisation"
-      : (o) => (o.audience ?? "organisation") !== "consultant";
+    const vise = (o) => estVisee(org, o);
     const lignes = opps.map((opp, i) => {
       if (!vise(opp)) return null;
       const r = scorer(org, opp, { ...ctx, vOpp: vOpps[i] });

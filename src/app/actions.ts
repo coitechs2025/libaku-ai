@@ -1,6 +1,7 @@
 "use server";
 
 import { clientAdmin as clientAdminPaiements } from "@/lib/paiements";
+import { interetsValides, profilIndividuelValide } from "@/lib/individus";
 import { TYPES_PIECES_AUTORISES } from "@/lib/pieces";
 
 import { redirect } from "next/navigation";
@@ -75,9 +76,22 @@ export async function mettreAJourProfil(formData: FormData) {
       technologies: liste(formData.get("technologies")),
       alert_email: String(formData.get("email_alerte") ?? "") || null,
       whatsapp_number: String(formData.get("whatsapp") ?? "") || null,
+      ...(formData.get("interets_envoyes")
+        ? {
+            profil_individuel: profilIndividuelValide(formData.get("profil_individuel")),
+            interets: interetsValides(formData.getAll("interets")).length ? interetsValides(formData.getAll("interets")) : ["missions"],
+          }
+        : {}),
     })
     .eq("id", id);
   if (error) redirect(`/profil?erreur=${encodeURIComponent(error.message)}`);
+  // Nouveau calcul des correspondances : le profil (ou ce qui est recherche) a change.
+  try {
+    const { scorerOrganisation } = await import("../../worker/score.mjs");
+    await scorerOrganisation(id);
+  } catch (e) {
+    console.error("Recalcul des correspondances impossible :", (e as Error).message);
+  }
   revalidatePath("/profil");
   redirect("/profil?ok=1");
 }

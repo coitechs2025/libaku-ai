@@ -25,13 +25,13 @@ export const FORMULES: Formule[] = [
   // ---- Consultants independants ----
   {
     code: "consultant_veille", nom: "Veille", public: "consultant", niveau: 1, prixMensuelUsd: 3,
-    accroche: "Les missions qui vous correspondent, et votre éligibilité.",
+    accroche: "Les opportunités qui vous correspondent, et votre éligibilité.",
     quotas: Q(10, 0, 0, 0),
-    inclus: [{ texte: "Missions de consultance individuelle choisies d'après votre CV" }, { texte: "10 analyses d'éligibilité par mois" }, { texte: "Suivi des candidatures et rappels d'échéance" }],
+    inclus: [{ texte: "Missions, bourses et appels de recherche choisis d'après votre CV" }, { texte: "10 analyses d'éligibilité par mois" }, { texte: "Suivi des candidatures et rappels d'échéance" }],
   },
   {
     code: "consultant_cv", nom: "CV adapté", public: "consultant", niveau: 2, prixMensuelUsd: 5,
-    accroche: "Un CV réécrit pour chaque offre, prêt à corriger.",
+    accroche: "Un CV réécrit pour chaque offre ou bourse, prêt à corriger.",
     quotas: Q(15, 0, 5, 0),
     inclus: [{ texte: "Tout le niveau Veille" }, { texte: "5 CV adaptés à une offre par mois (Word ou PDF modifiables)", bientot: true }, { texte: "15 analyses d'éligibilité par mois" }],
   },

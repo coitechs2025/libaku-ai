@@ -2,6 +2,8 @@ export const FAMILLES: Record<string, string> = {
   marche: "Marché",
   subvention: "Subvention",
   innovation: "Innovation",
+  bourse: "Bourse",
+  recherche: "Recherche",
 };
 
 export function joursRestants(deadline: string | null) {

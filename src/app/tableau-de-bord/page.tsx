@@ -13,7 +13,7 @@ type Opportunite = {
   title: string;
   title_fr: string | null;
   issuer: string | null;
-  family: "marche" | "subvention" | "innovation";
+  family: "marche" | "subvention" | "innovation" | "bourse" | "recherche";
   deadline: string | null;
   amount_min: number | null;
   amount_max: number | null;
@@ -32,11 +32,13 @@ type Correspondance = {
   opportunities: Opportunite | null;
 };
 
-const ONGLETS: [string, string][] = [
+const ONGLETS_TOUS: [string, string][] = [
   ["", "Toutes"],
   ["marche", "Marchés"],
   ["subvention", "Subventions"],
   ["innovation", "Innovation"],
+  ["bourse", "Bourses"],
+  ["recherche", "Recherche"],
 ];
 
 export default async function TableauDeBord({
@@ -65,6 +67,9 @@ export default async function TableauDeBord({
   const acces = await accesOrganisation(supabase, membre.organization_id);
   const toutes = ((data ?? []) as unknown as Correspondance[]).filter((m) => m.opportunities);
   const fermees = verrouillees(acces, toutes);
+  // Onglets utiles seulement : ceux des familles presentes (plus « Toutes »).
+  const presentes = new Set(toutes.map((m) => m.opportunities!.family));
+  const ONGLETS = ONGLETS_TOUS.filter(([cle]) => !cle || presentes.has(cle as Opportunite["family"]) || cle === famille);
   const nbVerrouillees = fermees.size;
   const ouvertes = toutes.filter((m) => {
     const j = joursRestants(m.opportunities!.deadline);

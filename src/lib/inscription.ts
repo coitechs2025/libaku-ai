@@ -14,7 +14,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export async function creerCompte(entree: {
   profil: string; nom: string; organisation: string; email: string; motDePasse: string;
 }): Promise<ResultatCompte> {
-  const profil = entree.profil === "consultant" ? "consultant" : "organisation";
+  const profil = entree.profil === "consultant" || entree.profil === "academique" ? entree.profil : "organisation";
   const email = normaliserEmail(entree.email);
   const nom = entree.nom.trim().slice(0, 120);
   const organisation = entree.organisation.trim().slice(0, 160);

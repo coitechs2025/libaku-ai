@@ -168,7 +168,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           <div className="lk-entete">
             <p className="lk-surtitre">Opportunités</p>
             <h2>Toutes les familles d'opportunités, au même endroit.</h2>
-            <p>Des marchés publics aux programmes d'accélération, LIBAKU AI suit les formats qui comptent pour les organisations ambitieuses.</p>
+            <p>Des marchés publics aux bourses de doctorat, LIBAKU AI suit les formats qui comptent pour les organisations comme pour les personnes.</p>
           </div>
           <div className="lk-familles">
             {FAMILLES_OPPORTUNITES.map((f, i) => (
@@ -260,7 +260,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
             <div className="lk-apropos-texte">
               <p>
                 LIBAKU AI est une plateforme de veille stratégique conçue pour les entreprises, ONG, institutions,
-                consultants et entrepreneurs qui répondent à des opportunités internationales.
+                consultants, enseignants, chercheurs et étudiants qui répondent à des opportunités internationales.
               </p>
               <p>
                 Elle réunit en un seul endroit la détection des annonces, leur lecture par l'intelligence artificielle,

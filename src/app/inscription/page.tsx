@@ -10,7 +10,7 @@ import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 import { AmbianceOpportunites } from "@/components/AmbianceOpportunites";
 
-type Profil = "organisation" | "consultant";
+type Profil = "organisation" | "consultant" | "academique";
 
 // Creation du compte : on choisit d'abord le type de profil, puis le formulaire s'adapte.
 export default function Inscription() {
@@ -19,7 +19,7 @@ export default function Inscription() {
 
 function FormulaireInscription() {
   const initial = useSearchParams().get("profil");
-  const [profil, setProfil] = useState<Profil | null>(initial === "consultant" || initial === "organisation" ? initial : null);
+  const [profil, setProfil] = useState<Profil | null>(initial === "consultant" || initial === "organisation" || initial === "academique" ? initial : null);
   const [etat, setEtat] = useState<"saisie" | "envoi" | "confirmer" | "erreur" | "existe">("saisie");
   const [attente, setAttente] = useState(0);
   const [renvoi, setRenvoi] = useState("");
@@ -86,7 +86,7 @@ function FormulaireInscription() {
       <AmbianceOpportunites />
       <SceneAnimee className="scene" intensite={0.7} />
       <div className="contenu"><Logo /></div>
-      <div className={profil === null ? "acces-boite large" : "acces-boite"}>
+      <div className={profil === null ? "acces-boite tres-large" : "acces-boite"}>
         {profil === null ? (
           <>
             <h1>Créer votre compte</h1>
@@ -99,17 +99,23 @@ function FormulaireInscription() {
                 <small>Appels d'offres, subventions, appels à projets.</small>
               </button>
               <button type="button" className="choix-carte" onClick={() => setProfil("consultant")}>
-                <span className="choix-icone" aria-hidden="true">👤</span>
+                <span className="choix-icone" aria-hidden="true">💼</span>
                 <b>Un consultant indépendant</b>
                 <span>Expert individuel, national ou international.</span>
                 <small>Missions de consultance individuelle adaptées à votre CV.</small>
+              </button>
+              <button type="button" className="choix-carte" onClick={() => setProfil("academique")}>
+                <span className="choix-icone" aria-hidden="true">🎓</span>
+                <b>Un enseignant, chercheur ou étudiant</b>
+                <span>Professeur, chercheur, doctorant, étudiant, jeune diplômé.</span>
+                <small>Bourses d'études et de doctorat, appels de recherche, fellowships.</small>
               </button>
             </div>
             <p className="discret" style={{ textAlign: "center", marginTop: 18 }}>Déjà inscrit ? <Link href="/connexion">Se connecter</Link></p>
           </>
         ) : (
           <>
-            <h1>{profil === "organisation" ? "Créer le compte de votre organisation" : "Créer votre compte de consultant"}</h1>
+            <h1>{profil === "organisation" ? "Créer le compte de votre organisation" : profil === "consultant" ? "Créer votre compte de consultant" : "Créer votre compte personnel"}</h1>
             <p className="intro">
               {profil === "organisation"
                 ? "Ensuite, vous présentez votre organisation : secteurs, pays, références et pièces légales."
@@ -120,7 +126,7 @@ function FormulaireInscription() {
           <div className="carte attente-carte">
             <div className="attente-cle" aria-hidden="true"><span>🔑</span></div>
             <h2>Vous avez déjà un compte</h2>
-            <p>L'adresse <strong>{email}</strong> est déjà inscrite sur Libaku, avec un autre mot de passe. Connectez-vous avec votre mot de passe habituel, ou choisissez-en un nouveau : vous pourrez ensuite ajouter un profil {profil === "consultant" ? "consultant" : "d'organisation"} depuis votre espace.</p>
+            <p>L'adresse <strong>{email}</strong> est déjà inscrite sur Libaku, avec un autre mot de passe. Connectez-vous avec votre mot de passe habituel, ou choisissez-en un nouveau : vous pourrez ensuite ajouter un profil {profil === "organisation" ? "d'organisation" : "personnel"} depuis votre espace.</p>
             <div className="attente-actions">
               <Link className="btn btn-ambre" href={`/?connexion=1&suite=${encodeURIComponent(`/demarrage?profil=${profil}`)}`}>Me connecter</Link>
               <Link className="btn btn-blanc" href="/mot-de-passe-oublie">Mot de passe oublié</Link>

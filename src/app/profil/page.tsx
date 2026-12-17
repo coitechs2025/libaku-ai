@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { INTERETS, PROFILS_INDIVIDUELS } from "@/lib/individus";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerReference } from "../actions";
@@ -101,7 +102,7 @@ export default async function Profil({
               <option value="ong">ONG / ASBL</option>
               <option value="startup">Startup</option>
               <option value="universite">Université / centre de recherche</option>
-              <option value="consultant">Consultant indépendant</option>
+              <option value="consultant">Profil individuel (consultant, enseignant, chercheur, étudiant)</option>
             </select>
           </C>
           <C id="statut_juridique" label="Statut juridique"><input id="statut_juridique" name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL…" /></C>
@@ -113,6 +114,25 @@ export default async function Profil({
         <C id="description" label="Présentation"><textarea id="description" name="description" rows={6} maxLength={1500} defaultValue={org?.description ?? ""} /></C>
 
         <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
+        {estConsultant && (
+          <div className="grille-champs">
+            <C id="profil_individuel" label="Je suis">
+              <select id="profil_individuel" name="profil_individuel" defaultValue={org?.profil_individuel ?? "consultant"}>
+                {PROFILS_INDIVIDUELS.map((p) => <option key={p.code} value={p.code}>{p.nom}</option>)}
+              </select>
+            </C>
+            <fieldset className="champ" style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Je recherche</legend>
+              <input type="hidden" name="interets_envoyes" value="1" />
+              {INTERETS.map((i) => (
+                <label key={i.code} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 15, marginBottom: 6 }}>
+                  <input type="checkbox" name="interets" value={i.code} defaultChecked={((org?.interets ?? []).length ? org?.interets : ["missions"]).includes(i.code)} style={{ width: "auto", minHeight: 0 }} />
+                  {i.nom}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        )}
         <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>
         <C id="mots_cles" label="Mots-clés" aide="Les mots qui décrivent vos services : ce sont eux qui font monter le score."><input id="mots_cles" name="mots_cles" defaultValue={joindre(org?.keywords)} /></C>
         <div className="grille-champs">
