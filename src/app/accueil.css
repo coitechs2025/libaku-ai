@@ -320,3 +320,8 @@ html:has(.lk) { scroll-behavior: smooth; scroll-padding-top: 88px; background: #
 .lk-tarif-niveau { margin: 0; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--lk-cyan); }
 .lk-bientot { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11px; color: #ffcf9a; background: rgba(247, 137, 31, 0.16); }
 @media (max-width: 900px) { .lk-tarifs.trois { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; } }
+
+.lk-pilote { max-width: 860px; margin: 0 auto 28px; padding: 18px 22px; border-radius: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; line-height: 1.5;
+  background: linear-gradient(120deg, rgba(247,137,31,.16), rgba(47,107,255,.14)); border: 1px solid rgba(247,137,31,.45); color: inherit; }
+.lk-pilote b { color: #f7891f; }
+.lk-pilote .lk-btn { margin-left: auto; }

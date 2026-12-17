@@ -18,16 +18,28 @@ export type Acces = {
   essaiFin: string | null;
   payeJusqua: string | null;
   consultant: boolean;
+  pilote: boolean;
 };
 
-export function calculerAcces(o: OrgFacturation | null): Acces {
+// Phase pilote : tout le service est offert a tous (formule « Pilote »), sans verrou ni paiement.
+// Interrupteur dans Pilotage > Paiements & IA (app_settings « pilote »). Actif par defaut.
+export async function phasePilote(): Promise<boolean> {
+  try {
+    const { clientAdmin } = await import("./paiements");
+    const { data } = await clientAdmin().from("app_settings").select("value").eq("key", "pilote").maybeSingle();
+    return (data?.value as { actif?: boolean } | null)?.actif !== false;
+  } catch { return true; }
+}
+
+export function calculerAcces(o: OrgFacturation | null, pilote = false): Acces {
   const plan = (o?.plan ?? "decouverte") as CodeFormule;
   const consultant = o?.org_type === "consultant";
-  if (o?.billing_exempt) return { mode: "complet", planEffectif: plan === "decouverte" ? "pilote" : plan, exemptee: true, essaiFin: null, payeJusqua: null, consultant };
+  if (pilote) return { mode: "complet", planEffectif: "pilote", exemptee: !!o?.billing_exempt, essaiFin: null, payeJusqua: o?.paid_until ?? null, consultant, pilote: true };
+  if (o?.billing_exempt) return { mode: "complet", planEffectif: plan === "decouverte" ? "pilote" : plan, exemptee: true, essaiFin: null, payeJusqua: null, consultant, pilote: false };
   if (o?.paid_until && new Date(o.paid_until) > new Date()) {
-    return { mode: "complet", planEffectif: plan, exemptee: false, essaiFin: o.trial_ends_at, payeJusqua: o.paid_until, consultant };
+    return { mode: "complet", planEffectif: plan, exemptee: false, essaiFin: o.trial_ends_at, payeJusqua: o.paid_until, consultant, pilote: false };
   }
-  return { mode: "essai", planEffectif: "decouverte", exemptee: false, essaiFin: o?.trial_ends_at ?? null, payeJusqua: o?.paid_until ?? null, consultant };
+  return { mode: "essai", planEffectif: "decouverte", exemptee: false, essaiFin: o?.trial_ends_at ?? null, payeJusqua: o?.paid_until ?? null, consultant, pilote: false };
 }
 
 // Une correspondance est verrouillee si elle a ete trouvee apres la premiere collecte gratuite.
@@ -51,7 +63,7 @@ export function verrouillees(a: Acces, matchs: { id: string; created_at: string;
 
 export async function accesOrganisation(supabase: SupabaseClient, orgId: string): Promise<Acces> {
   const { data } = await supabase.from("organizations").select("plan, billing_exempt, trial_ends_at, paid_until, org_type").eq("id", orgId).maybeSingle();
-  return calculerAcces(data as OrgFacturation | null);
+  return calculerAcces(data as OrgFacturation | null, await phasePilote());
 }
 
 export async function estAdminPlateforme(supabase: SupabaseClient, userId: string) {

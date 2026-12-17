@@ -54,7 +54,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
       <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800, marginTop: 6 }}>Abonnement</h1>
 
       <section className={`carte abo-etat ${acces.mode === "complet" ? "ok" : ""}`} style={{ marginTop: 24 }}>
-        {acces.exemptee ? (
+        {acces.pilote ? (
+          <p style={{ margin: 0 }}><b>Phase pilote : tout Libaku est gratuit.</b> Opportunités, analyses d'éligibilité, premiers jets et rapports sont offerts pendant le pilote. Aucun paiement n'est demandé ; nous vous préviendrons avant le lancement des abonnements.</p>
+        ) : acces.exemptee ? (
           <p style={{ margin: 0 }}><b>Accès complet</b> — organisation de CO ITECH SOLUTIONS, sans abonnement.</p>
         ) : acces.mode === "complet" ? (
           <p style={{ margin: 0 }}><b>Abonnement {formule(acces.planEffectif).nom} actif</b> jusqu'au {dateFr(acces.payeJusqua!)}. Toutes les opportunités sont débloquées.</p>
@@ -68,7 +70,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
 
       {message && <p className={`abo-message ${message[0]}`} role="status">{message[1]}</p>}
 
-      {!acces.exemptee && (
+      {!acces.exemptee && !acces.pilote && (
         <>
           <h2 style={{ fontSize: 22, marginTop: 36 }}>1. Payez par Mobile Money</h2>
           <p className="discret" style={{ marginTop: 6 }}>Envoyez le montant exact en <b>USD</b> à l'un de ces numéros. Bénéficiaire : <b>{BENEFICIAIRE}</b>.</p>

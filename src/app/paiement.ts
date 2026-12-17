@@ -123,3 +123,11 @@ export async function basculerIA(formData: FormData) {
   await clientAdmin().from("app_settings").upsert({ key: "ia", value: { actif }, updated_at: new Date().toISOString() });
   revalidatePath("/", "layout");
 }
+
+// Phase pilote : tout est gratuit pour tous. A couper a la fin du pilote pour lancer les abonnements.
+export async function basculerPilote(formData: FormData) {
+  await exigerAdmin();
+  const actif = String(formData.get("actif")) === "1";
+  await clientAdmin().from("app_settings").upsert({ key: "pilote", value: { actif }, updated_at: new Date().toISOString() });
+  revalidatePath("/", "layout");
+}

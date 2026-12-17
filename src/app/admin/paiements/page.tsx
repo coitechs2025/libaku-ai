@@ -4,10 +4,10 @@ import { CoquilleApp } from "@/components/CoquilleApp";
 import { AdresseSms } from "@/components/AdresseSms";
 import { ConsommationIA } from "@/components/ConsommationIA";
 import { createClient } from "@/lib/supabase/server";
-import { estAdminPlateforme } from "@/lib/acces";
+import { estAdminPlateforme, phasePilote } from "@/lib/acces";
 import { formule } from "@/lib/formules";
 import { clientAdmin, montantRecuDuSms, OPERATEURS, tauxCdf } from "@/lib/paiements";
-import { basculerIA, enregistrerTaux, rejeterDemande, validerDemande } from "../../paiement";
+import { basculerIA, basculerPilote, enregistrerTaux, rejeterDemande, validerDemande } from "../../paiement";
 import { iaDisponible } from "@/lib/ia";
 
 export const metadata = { title: "Administration des paiements — Libaku AI" };
@@ -23,6 +23,7 @@ export default async function AdminPaiements() {
 
   const admin = clientAdmin();
   const iaActive = await iaDisponible();
+  const pilote = await phasePilote();
   const [{ data: attente }, { data: traitees }, { data: sms }, { data: jeton }, taux, { data: orgs }] = await Promise.all([
     admin.from("payment_requests").select("*, organizations(name)").eq("status", "en_attente").order("created_at"),
     admin.from("payment_requests").select("*, organizations(name)").neq("status", "en_attente").order("validated_at", { ascending: false }).limit(15),
@@ -43,7 +44,21 @@ export default async function AdminPaiements() {
       </nav>
       <h1 style={{ fontSize: "clamp(28px, 3.4vw, 40px)", fontWeight: 800 }}>Paiements & IA</h1>
       <p className="discret" style={{ marginTop: 8 }}>Visible uniquement par les administrateurs de CO ITECH SOLUTIONS.</p>
-      <section className={`carte ia-interrupteur ${iaActive ? "on" : "off"}`} style={{ marginTop: 24 }}>
+      <section className={`carte ia-interrupteur ${pilote ? "on" : "off"}`} style={{ marginTop: 24 }}>
+        <div>
+          <strong>Phase pilote : {pilote ? "en cours — tout est gratuit" : "terminée — abonnements actifs"}</strong>
+          <p className="discret" style={{ margin: "4px 0 0", fontSize: 14 }}>
+            {pilote
+              ? "Tous les inscrits (organisations et consultants) ont accès à tout le service, sans paiement ni verrou. Garde-fous mensuels par profil : analyses illimitées, 20 premiers jets, 20 CV adaptés, 10 offres."
+              : "Essai gratuit limité puis abonnement payant par Mobile Money, selon les formules de la page Tarifs."}
+          </p>
+        </div>
+        <form action={basculerPilote}>
+          <input type="hidden" name="actif" value={pilote ? "0" : "1"} />
+          <button className={pilote ? "btn btn-blanc" : "btn btn-foret"}>{pilote ? "Terminer le pilote" : "Relancer le pilote"}</button>
+        </form>
+      </section>
+      <section className={`carte ia-interrupteur ${iaActive ? "on" : "off"}`} style={{ marginTop: 16 }}>
         <div>
           <strong>Intelligence artificielle : {iaActive ? "activée" : "en pause"}</strong>
           <p className="discret" style={{ margin: "4px 0 0", fontSize: 14 }}>

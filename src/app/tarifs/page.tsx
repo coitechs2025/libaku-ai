@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { formulesPour, type Formule } from "@/lib/formules";
+import { phasePilote } from "@/lib/acces";
 import "../accueil.css";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default async function Tarifs({ searchParams }: { searchParams: Promise<{
   const { pour } = await searchParams;
   const consultants = pour === "consultants";
   const liste = formulesPour(consultants ? "consultant" : "organisation");
+  const pilote = await phasePilote();
 
   return (
     <div className="lk">
@@ -50,6 +52,13 @@ export default async function Tarifs({ searchParams }: { searchParams: Promise<{
           <h1 style={{ fontSize: "clamp(34px, 4.4vw, 52px)", letterSpacing: "-0.03em" }}>Simple, à la mesure de votre activité.</h1>
           <p>Première collecte offerte à l'inscription. Sans engagement, payable par Mobile Money.</p>
         </div>
+        {pilote && (
+          <div className="lk-pilote" role="note">
+            <b>Phase pilote : tout est gratuit.</b> Pendant le pilote, organisations et consultants profitent de tout le service sans payer.
+            Les tarifs ci-dessous s'appliqueront après le pilote ; vous serez prévenu avant.
+            <Link href="/inscription" className="lk-btn lk-btn-primaire lk-btn-petit">Commencer gratuitement</Link>
+          </div>
+        )}
 
         <nav className="lk-bascule" aria-label="Choisir le type de profil">
           <Link href="/tarifs" className={!consultants ? "on" : ""} aria-current={!consultants ? "page" : undefined}>Organisations</Link>

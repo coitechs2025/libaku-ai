@@ -702,3 +702,6 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
 @media (prefers-reduced-motion: reduce) { .aurore, .balayage, .fiche-flottante, .ff-score { animation: none !important; } .fiche-flottante { opacity: .9; } }
 
 .champ-piege { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.puce-pilote { margin: 16px 0 0; padding: 10px 16px; border-radius: 999px; display: inline-block; font-size: 14px; background: var(--vert-pale); color: var(--foret); }
+.puce-pilote b { color: var(--ambre); }

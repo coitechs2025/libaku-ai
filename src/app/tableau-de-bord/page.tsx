@@ -115,6 +115,9 @@ export default async function TableauDeBord({
           </p>
         </div>
       )}
+      {acces.pilote && (
+        <p className="puce-pilote" role="note"><b>Phase pilote</b> — tout Libaku vous est offert : opportunités, analyses, premiers jets et rapports.</p>
+      )}
       {acces.mode === "essai" && acces.essaiFin && (
         <div className="bandeau-paiement" role="region" aria-label="Activer l'abonnement">
           <div>
