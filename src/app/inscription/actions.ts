@@ -13,9 +13,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  * Le navigateur ouvre ensuite la session avec le mot de passe choisi.
  */
 export async function creerCompte(entree: {
-  profil: string; nom: string; organisation: string; email: string; motDePasse: string; piege?: string;
+  profil: string; nom: string; organisation: string; email: string; motDePasse: string;
 }): Promise<ResultatCompte> {
-  if (entree.piege) return { erreur: "Inscription refusée." }; // champ invisible rempli par un robot
   const profil = entree.profil === "consultant" ? "consultant" : "organisation";
   const email = entree.email.trim().toLowerCase();
   const nom = entree.nom.trim().slice(0, 120);

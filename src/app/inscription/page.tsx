@@ -60,7 +60,6 @@ function FormulaireInscription() {
         organisation: String(f.get("organisation") ?? ""),
         email: adresse,
         motDePasse,
-        piege: String(f.get("site_web") ?? ""),
       });
     } catch {
       setEtat("erreur");
@@ -155,7 +154,6 @@ function FormulaireInscription() {
             )}
             <div className="champ"><label htmlFor="nom_membre">{profil === "organisation" ? "Votre nom" : "Nom complet"}</label><input id="nom_membre" name="nom_membre" required autoComplete="name" /></div>
             <div className="champ"><label htmlFor="email">{profil === "organisation" ? "Adresse e-mail professionnelle" : "Adresse e-mail"}</label><input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={profil === "organisation" ? "nom@entreprise.cd" : "prenom.nom@gmail.com"} /></div>
-            <input type="text" name="site_web" tabIndex={-1} autoComplete="off" aria-hidden="true" className="champ-piege" />
             <div className="grille-champs">
               <div className="champ"><label htmlFor="mot_de_passe">Mot de passe</label><input id="mot_de_passe" name="mot_de_passe" type="password" required minLength={8} autoComplete="new-password" /><small>8 caractères minimum.</small></div>
               <div className="champ"><label htmlFor="confirmation">Confirmer</label><input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="new-password" /></div>
