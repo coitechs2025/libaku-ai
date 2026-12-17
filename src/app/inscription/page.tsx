@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { creerCompte } from "./actions";
+import type { ResultatCompte } from "@/lib/inscription";
 import { Logo } from "@/components/Logo";
 import { SceneAnimee } from "@/components/SceneAnimee";
 import { AmbianceOpportunites } from "@/components/AmbianceOpportunites";
@@ -52,15 +52,20 @@ function FormulaireInscription() {
     const adresse = email.trim().toLowerCase();
     const destination = `/demarrage?profil=${profil}`;
     const supabase = createClient();
-    let r: Awaited<ReturnType<typeof creerCompte>>;
+    let r: ResultatCompte;
     try {
-      r = await creerCompte({
-        profil: profil ?? "organisation",
-        nom: String(f.get("nom_membre") ?? ""),
-        organisation: String(f.get("organisation") ?? ""),
-        email: adresse,
-        motDePasse,
+      const rep = await fetch("/api/inscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profil: profil ?? "organisation",
+          nom: String(f.get("nom_membre") ?? ""),
+          organisation: String(f.get("organisation") ?? ""),
+          email: adresse,
+          motDePasse,
+        }),
       });
+      r = (await rep.json()) as ResultatCompte;
     } catch {
       setEtat("erreur");
       setMessage("Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.");

@@ -1,5 +1,3 @@
-"use server";
-
 import { clientAdmin } from "@/lib/paiements";
 
 export type ResultatCompte = { ok?: true; existe?: true; erreur?: string };

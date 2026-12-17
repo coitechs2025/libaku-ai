@@ -6,7 +6,7 @@ import { CoquilleApp } from "@/components/CoquilleApp";
 import { IcoSignet } from "@/components/Icones";
 import { FAMILLES, joursRestants, libelleDelai, montant } from "@/lib/format";
 import { organisationActive } from "@/lib/organisation";
-import { accesOrganisation, estVerrouillee } from "@/lib/acces";
+import { accesOrganisation, ESSAI_CONSULTANT, verrouillees } from "@/lib/acces";
 
 type Opportunite = {
   id: string;
@@ -64,7 +64,8 @@ export default async function TableauDeBord({
 
   const acces = await accesOrganisation(supabase, membre.organization_id);
   const toutes = ((data ?? []) as unknown as Correspondance[]).filter((m) => m.opportunities);
-  const nbVerrouillees = toutes.filter((m) => estVerrouillee(acces, m.created_at)).length;
+  const fermees = verrouillees(acces, toutes);
+  const nbVerrouillees = fermees.size;
   const ouvertes = toutes.filter((m) => {
     const j = joursRestants(m.opportunities!.deadline);
     return j === null || j >= 0;
@@ -117,10 +118,13 @@ export default async function TableauDeBord({
       {acces.mode === "essai" && acces.essaiFin && (
         <div className="bandeau-paiement" role="region" aria-label="Activer l'abonnement">
           <div>
-            <h2>{nbVerrouillees > 0 ? `${nbVerrouillees} nouvelle${nbVerrouillees > 1 ? "s" : ""} opportunité${nbVerrouillees > 1 ? "s" : ""} vous attend${nbVerrouillees > 1 ? "ent" : ""}` : "Votre essai gratuit est terminé"}</h2>
+            <h2>{acces.consultant
+              ? `Votre essai : ${ESSAI_CONSULTANT.opportunites} missions offertes${nbVerrouillees > 0 ? `, ${nbVerrouillees} autre${nbVerrouillees > 1 ? "s" : ""} vous attend${nbVerrouillees > 1 ? "ent" : ""}` : ""}`
+              : nbVerrouillees > 0 ? `${nbVerrouillees} nouvelle${nbVerrouillees > 1 ? "s" : ""} opportunité${nbVerrouillees > 1 ? "s" : ""} vous attend${nbVerrouillees > 1 ? "ent" : ""}` : "Votre essai gratuit est terminé"}</h2>
             <p>
-              Votre première collecte reste consultable. Pour débloquer les nouvelles opportunités, les analyses d'éligibilité
-              et la rédaction assistée, activez votre abonnement par M-Pesa, Airtel Money ou Orange Money.
+              {acces.consultant
+                ? `Vos ${ESSAI_CONSULTANT.opportunites} meilleures missions sont ouvertes, avec une analyse d'éligibilité offerte. Dès 3 $/mois, recevez toutes les missions qui correspondent à votre CV.`
+                : "Votre première collecte reste consultable. Pour débloquer les nouvelles opportunités, les analyses d'éligibilité et la rédaction assistée, activez votre abonnement par M-Pesa, Airtel Money ou Orange Money."}
             </p>
           </div>
           <Link href="/abonnement" className="btn btn-ambre">Activer mon abonnement</Link>
@@ -164,7 +168,7 @@ export default async function TableauDeBord({
           const o = m.opportunities!;
           const jours = joursRestants(o.deadline);
           const somme = montant(o.amount_min, o.amount_max, o.currency);
-          if (estVerrouillee(acces, m.created_at)) {
+          if (fermees.has(m.id)) {
             return (
               <article key={m.id} className="opp verrouillee">
                 <div className={m.score >= 80 ? "score haut" : "score"} aria-label={`Score ${m.score} sur 100`}>{m.score}</div>
