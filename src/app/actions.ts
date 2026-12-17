@@ -55,9 +55,27 @@ export async function creerEntreprise(formData: FormData) {
 export async function mettreAJourProfil(formData: FormData) {
   const supabase = await createClient();
   const id = String(formData.get("id"));
+  const texte = (k: string) => String(formData.get(k) ?? "").trim();
+  // Profil individuel : seuls les champs qui le concernent (pas de statut juridique, budget, stade...).
+  const champsIndividuels = {
+    name: texte("nom"),
+    headline: texte("titre").slice(0, 140) || null,
+    city: texte("ville") || null,
+    years_experience: nombre(formData.get("annees")),
+    languages: liste(formData.get("langues")),
+    countries: liste(formData.get("pays")).map((c) => c.toUpperCase()),
+    description: texte("description").slice(0, 1500) || null,
+    sectors: liste(formData.get("secteurs")),
+    keywords: liste(formData.get("mots_cles")),
+    alert_email: texte("email_alerte") || null,
+    whatsapp_number: texte("whatsapp") || null,
+    profil_individuel: profilIndividuelValide(formData.get("profil_individuel")),
+    interets: interetsValides(formData.getAll("interets")).length ? interetsValides(formData.getAll("interets")) : ["missions"],
+  };
+  if (formData.get("individuel") && champsIndividuels.name.length < 2) redirect("/profil?erreur=" + encodeURIComponent("Indiquez votre nom complet."));
   const { error } = await supabase
     .from("organizations")
-    .update({
+    .update(formData.get("individuel") ? champsIndividuels : {
       name: String(formData.get("nom") ?? "").trim(),
       org_type: String(formData.get("type") ?? "") || null,
       legal_status: String(formData.get("statut_juridique") ?? "") || null,

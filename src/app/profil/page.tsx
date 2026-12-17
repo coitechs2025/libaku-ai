@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { INTERETS, PROFILS_INDIVIDUELS } from "@/lib/individus";
+import { INTERETS, PROFILS_INDIVIDUELS, nomProfilIndividuel } from "@/lib/individus";
+import { accesOrganisation } from "@/lib/acces";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerReference } from "../actions";
@@ -45,7 +46,8 @@ export default async function Profil({
     .order("expires_at", { ascending: true, nullsFirst: false });
 
   const estAdmin = membre.role === "admin";
-  const f = formule(org?.plan);
+  const acces = await accesOrganisation(supabase, membre.organization_id);
+  const f = formule(acces.planEffectif);
   const [{ count: nbAnalyses }, { count: nbRedactions }] = await Promise.all([
     supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "analyse").gte("created_at", debutDuMois()),
     supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "redaction").gte("created_at", debutDuMois()),
@@ -67,8 +69,8 @@ export default async function Profil({
     <CoquilleApp actif="profil">
       <header className="entete-page">
         <div>
-          <p className="discret" style={{ margin: 0 }}>{org?.name}</p>
-          <h1>Profil de l'organisation</h1>
+          <p className="discret" style={{ margin: 0 }}>{estConsultant ? nomProfilIndividuel(org?.profil_individuel) : org?.name}</p>
+          <h1>{estConsultant ? (org?.name ?? "Mon profil") : "Profil de l'organisation"}</h1>
         </div>
       </header>
       {ok && <p className="puce" style={{ marginTop: 16 }}>Enregistré.</p>}
@@ -78,14 +80,58 @@ export default async function Profil({
       <section className="carte abonnement" id="abonnement" style={{ marginTop: 28 }}>
         <div>
           <span className="discret">Formule</span>
-          <strong>{f.nom}</strong>
-          {f.code === "pilote" && <small>Accès de la phase pilote, équivalent Pro.</small>}
+          <strong>{acces.pilote ? "Phase pilote — gratuit" : f.nom}</strong>
+          {acces.pilote && <small>Tout Libaku vous est offert pendant le pilote.</small>}
         </div>
         <div><span className="discret">Analyses ce mois-ci</span><strong>{compteur(nbAnalyses, f.quotas.analyse)}</strong></div>
         <div><span className="discret">Premiers jets ce mois-ci</span><strong>{compteur(nbRedactions, f.quotas.redaction)}</strong></div>
         <Link href="/tarifs" className="btn btn-blanc">Voir les formules</Link>
       </section>
 
+{estConsultant ? (
+      <form action={mettreAJourProfil} className="carte" style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
+        <input type="hidden" name="id" value={org?.id} />
+        <input type="hidden" name="individuel" value="1" />
+        <h2 style={{ fontSize: 22 }}>Mes informations</h2>
+        <div className="grille-champs">
+          <C id="nom" label="Nom complet"><input id="nom" name="nom" defaultValue={org?.name ?? ""} required autoComplete="name" /></C>
+          <C id="titre" label="Titre professionnel" aide="Ex. Consultant en suivi-évaluation, Doctorant en santé publique."><input id="titre" name="titre" defaultValue={org?.headline ?? ""} maxLength={140} /></C>
+          <C id="ville" label="Ville"><input id="ville" name="ville" defaultValue={org?.city ?? ""} /></C>
+          <C id="annees" label="Années d'expérience"><input id="annees" name="annees" type="number" min={0} max={60} defaultValue={org?.years_experience ?? ""} /></C>
+          <C id="langues" label="Langues" aide="Séparées par des virgules."><input id="langues" name="langues" defaultValue={joindre(org?.languages)} /></C>
+          <C id="pays" label="Pays visés" aide="Codes séparés par des virgules (CD = RDC, CG, CM, SN…)."><input id="pays" name="pays" defaultValue={joindre(org?.countries)} /></C>
+        </div>
+        <C id="description" label="Résumé de mon parcours"><textarea id="description" name="description" rows={5} maxLength={1500} defaultValue={org?.description ?? ""} /></C>
+
+        <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que je recherche</h2>
+        <div className="grille-champs">
+          <C id="profil_individuel" label="Je suis">
+            <select id="profil_individuel" name="profil_individuel" defaultValue={org?.profil_individuel ?? "consultant"}>
+              {PROFILS_INDIVIDUELS.map((p) => <option key={p.code} value={p.code}>{p.nom}</option>)}
+            </select>
+          </C>
+          <fieldset className="champ" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Je souhaite recevoir</legend>
+            <input type="hidden" name="interets_envoyes" value="1" />
+            {INTERETS.map((i) => (
+              <label key={i.code} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 15, marginBottom: 6 }}>
+                <input type="checkbox" name="interets" value={i.code} defaultChecked={((org?.interets ?? []).length ? org?.interets : ["missions"]).includes(i.code)} style={{ width: "auto", minHeight: 0 }} />
+                {i.nom}
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        <C id="secteurs" label="Domaines" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>
+        <C id="mots_cles" label="Compétences et mots-clés" aide="Ce sont eux qui font monter le score des opportunités."><input id="mots_cles" name="mots_cles" defaultValue={joindre(org?.keywords)} /></C>
+
+        <h2 style={{ fontSize: 22, marginTop: 12 }}>Alerte du matin</h2>
+        <div className="grille-champs">
+          <C id="email_alerte" label="E-mail"><input id="email_alerte" name="email_alerte" type="email" defaultValue={org?.alert_email ?? ""} /></C>
+          <C id="whatsapp" label="WhatsApp"><input id="whatsapp" name="whatsapp" defaultValue={org?.whatsapp_number ?? ""} placeholder="+243…" /></C>
+        </div>
+        <button className="btn btn-foret" disabled={!estAdmin} style={{ alignSelf: "flex-start" }}>Enregistrer</button>
+      </form>
+      ) : (
       <form action={mettreAJourProfil} className="carte" style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
         <input type="hidden" name="id" value={org?.id} />
         <h2 style={{ fontSize: 22 }}>Identité</h2>
@@ -102,8 +148,7 @@ export default async function Profil({
               <option value="ong">ONG / ASBL</option>
               <option value="startup">Startup</option>
               <option value="universite">Université / centre de recherche</option>
-              <option value="consultant">Profil individuel (consultant, enseignant, chercheur, étudiant)</option>
-            </select>
+                          </select>
           </C>
           <C id="statut_juridique" label="Statut juridique"><input id="statut_juridique" name="statut_juridique" defaultValue={org?.legal_status ?? ""} placeholder="SARL, SA, ASBL…" /></C>
           <C id="annee_creation" label="Année de création"><input id="annee_creation" name="annee_creation" type="number" defaultValue={org?.created_year ?? ""} /></C>
@@ -114,25 +159,6 @@ export default async function Profil({
         <C id="description" label="Présentation"><textarea id="description" name="description" rows={6} maxLength={1500} defaultValue={org?.description ?? ""} /></C>
 
         <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
-        {estConsultant && (
-          <div className="grille-champs">
-            <C id="profil_individuel" label="Je suis">
-              <select id="profil_individuel" name="profil_individuel" defaultValue={org?.profil_individuel ?? "consultant"}>
-                {PROFILS_INDIVIDUELS.map((p) => <option key={p.code} value={p.code}>{p.nom}</option>)}
-              </select>
-            </C>
-            <fieldset className="champ" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Je recherche</legend>
-              <input type="hidden" name="interets_envoyes" value="1" />
-              {INTERETS.map((i) => (
-                <label key={i.code} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 15, marginBottom: 6 }}>
-                  <input type="checkbox" name="interets" value={i.code} defaultChecked={((org?.interets ?? []).length ? org?.interets : ["missions"]).includes(i.code)} style={{ width: "auto", minHeight: 0 }} />
-                  {i.nom}
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        )}
         <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>
         <C id="mots_cles" label="Mots-clés" aide="Les mots qui décrivent vos services : ce sont eux qui font monter le score."><input id="mots_cles" name="mots_cles" defaultValue={joindre(org?.keywords)} /></C>
         <div className="grille-champs">
@@ -159,6 +185,7 @@ export default async function Profil({
         </div>
         <button className="btn btn-foret" disabled={!estAdmin} style={{ alignSelf: "flex-start" }}>Enregistrer</button>
       </form>
+      )}
 
       {estConsultant && (
         <section id="cv" className="carte" style={{ marginTop: 48, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -171,7 +198,7 @@ export default async function Profil({
             <ul style={{ margin: 0, paddingLeft: 18, color: "var(--texte-2)", fontSize: 14.5 }}>{(org?.education ?? []).map((e: string) => <li key={e}>{e}</li>)}</ul>
           )}
           <p className="discret" style={{ margin: 0 }}>
-            {org?.cv_updated_at ? `CV lu le ${new Date(org.cv_updated_at).toLocaleDateString("fr-FR")} : il sert à choisir les missions qui vous sont proposées.` : "Aucun CV enregistré."}
+            {org?.cv_updated_at ? `CV lu le ${new Date(org.cv_updated_at).toLocaleDateString("fr-FR")} : il sert à choisir les opportunités qui vous sont proposées.` : "Aucun CV enregistré."}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             {lienCV && <a href={lienCV} target="_blank" rel="noopener noreferrer" className="btn btn-blanc">Voir mon CV</a>}
