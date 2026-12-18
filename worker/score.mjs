@@ -101,6 +101,15 @@ function texteProfil(org) {
   return `${mc} ${mc} ${(org.sectors ?? []).join(" ")} ${(org.technologies ?? []).join(" ")} ${org.description ?? ""}${cv}`;
 }
 
+// Noms sous lesquels les annonces designent chaque type d'organisation (texte normalise, sans accents).
+const TYPES_ORG = {
+  entreprise: ["entreprise", "societe", "firme", "pme", "sarl", "company", "business", "prestataire", "fournisseur", "bureau d", "cabinet", "consortium", "groupement", "secteur prive", "private"],
+  cabinet: ["cabinet", "firme", "bureau d", "societe de conseil", "consult", "entreprise", "societe", "prestataire", "equipe de consultants", "consortium", "groupement", "company"],
+  startup: ["startup", "start-up", "start up", "entreprise", "pme", "jeune entreprise", "entrepreneur", "societe", "firme", "prestataire", "innovat", "company", "business"],
+  ong: ["ong", "ngo", "asbl", "association", "but non lucratif", "non lucratif", "nonprofit", "non-profit", "societe civile", "osc", "fondation", "communautaire", "civil society"],
+  universite: ["universite", "university", "institut", "recherche", "research", "academi", "ecole", "centre", "formation", "enseignement superieur"],
+};
+
 const INDIVIDUS = {
   consultant: ["consultant", "expert", "individu", "particulier", "freelance", "independant"],
   enseignant_chercheur: ["chercheur", "researcher", "enseignant", "professeur", "academi", "scientifique", "scientist", "postdoc", "doctor", "phd", "individu", "faculty", "lecturer"],
@@ -155,14 +164,16 @@ function scorer(org, opp, ctx) {
   const pays = opp.countries ?? [];
   if (!pays.length) eligibilite += 4;
   else if (pays.some((p) => (org.countries ?? []).includes(p))) eligibilite += 8;
+  // Bourses et recherche : le pays indique souvent le lieu d'etudes ou le bailleur, pas une restriction.
+  else if (opp.family === "bourse" || opp.family === "recherche") eligibilite += 4;
   else { raisons.push("pays non couvert"); plafonds.push(35); }
 
   const types = (opp.eligible_org_types ?? []).map(normaliser);
   const typeOrg = normaliser(org.org_type ?? "");
   // Profils individuels : reconnus sous plusieurs noms dans les annonces.
-  const motsIndividu = org.org_type === "consultant" ? INDIVIDUS[org.profil_individuel ?? "consultant"] ?? INDIVIDUS.consultant : [];
+  const motsType = org.org_type === "consultant" ? INDIVIDUS[org.profil_individuel ?? "consultant"] ?? INDIVIDUS.consultant : TYPES_ORG[org.org_type ?? ""] ?? [];
   if (!types.length) eligibilite += 3;
-  else if (typeOrg && types.some((t) => t.includes(typeOrg) || typeOrg.includes(t) || motsIndividu.some((m) => t.includes(m)))) eligibilite += 6;
+  else if (typeOrg && types.some((t) => t.includes(typeOrg) || typeOrg.includes(t) || motsType.some((m) => t.includes(m)))) eligibilite += 6;
   else { raisons.push("type d'organisation non visé"); plafonds.push(40); }
 
   const exigees = normaliser((opp.required_documents ?? []).join(" "));
@@ -224,8 +235,9 @@ const empreinte = (x) => createHash("sha1").update(JSON.stringify(x)).digest("he
 const CHAMPS_ORG = ["org_type", "profil_individuel", "interets", "description", "sectors", "keywords", "countries", "technologies",
   "amount_min_usd", "amount_max_usd", "startup_stage", "created_year", "employees_range", "women_led", "founders_under_35",
   "headline", "education", "years_experience", "languages", "cv_text"];
+const VERSION_SCORE = "v3"; // a changer quand la methode de calcul evolue : tout est alors recalcule une fois
 function empreinteOrg(org, pieces, refs) {
-  return empreinte([CHAMPS_ORG.map((c) => org[c] ?? null), pieces, refs.map((r) => [r.title, r.description, r.sectors])]);
+  return empreinte([VERSION_SCORE, CHAMPS_ORG.map((c) => org[c] ?? null), pieces, refs.map((r) => [r.title, r.description, r.sectors])]);
 }
 function palierDelai(deadline) {
   if (!deadline) return "sans";

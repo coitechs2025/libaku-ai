@@ -36,6 +36,13 @@ export default function MethodeScore() {
         Délai restant (6 points à 14 jours ou plus, 4 entre 7 et 14 jours, 1 sous 7 jours, 3 si la date n'est pas connue)
         et montant compris dans votre fourchette (4 points, 2 si l'un des deux n'est pas connu).
       </p>
+      <h2>Un score stable</h2>
+      <p>
+        Une fois calculé, le score d'une annonce ne bouge plus tant que rien ne change. Il n'est recalculé que si votre profil
+        change (description, secteurs, mots-clés, références, pièces, CV), si l'annonce elle-même est modifiée, ou si la date
+        limite franchit un palier (moins de 14 jours, moins de 7 jours, moins de 2 jours). L'arrivée de nouvelles annonces
+        ne modifie pas les scores déjà attribués.
+      </p>
       <h2>Lecture du score</h2>
       <ul>
         <li><b>70 et plus</b> : forte correspondance, à étudier en priorité.</li>
