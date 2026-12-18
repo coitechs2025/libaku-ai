@@ -305,7 +305,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           </div>
           <div>
             <h3>Contact</h3>
-            <a href="mailto:direction@coitechs.com">direction@coitechs.com</a>
+            <a href="mailto:contact@libakuai.com">contact@libakuai.com</a>
           </div>
         </div>
         <div className="lk-pied-bas">

@@ -6,7 +6,7 @@ export default function Confidentialite() {
   return (
     <PageLegale titre="Politique de confidentialité" majLe="15 décembre 2026">
       <h2>Qui traite vos données</h2>
-      <p>LIBAKU AI est édité par C&amp;O ITECH SOLUTIONS. Pour toute question : <a href="mailto:direction@coitechs.com">direction@coitechs.com</a>.</p>
+      <p>LIBAKU AI est édité par C&amp;O ITECH SOLUTIONS. Pour toute question : <a href="mailto:contact@libakuai.com">contact@libakuai.com</a>.</p>
       <h2>Données collectées</h2>
       <ul>
         <li>Votre compte : nom, adresse e-mail et, si vous le souhaitez, numéro WhatsApp pour les alertes.</li>

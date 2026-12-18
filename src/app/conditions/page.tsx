@@ -14,7 +14,7 @@ export default function Conditions() {
       <h2>Programme pilote</h2>
       <p>Le service est actuellement en phase pilote : des fonctionnalités peuvent évoluer, être ajoutées ou retirées. Ces conditions seront complétées avant l'ouverture commerciale.</p>
       <h2>Contact</h2>
-      <p>C&amp;O ITECH SOLUTIONS — <a href="mailto:direction@coitechs.com">direction@coitechs.com</a></p>
+      <p>C&amp;O ITECH SOLUTIONS — <a href="mailto:contact@libakuai.com">contact@libakuai.com</a></p>
     </PageLegale>
   );
 }
