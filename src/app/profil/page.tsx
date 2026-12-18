@@ -10,7 +10,6 @@ import { organisationActive } from "@/lib/organisation";
 import { debutDuMois, formule } from "@/lib/formules";
 import { LIBELLES_PIECES, piecesPour } from "@/lib/pieces";
 import { RemplacerCV } from "@/components/RemplacerCV";
-import { clientAdmin } from "@/lib/paiements";
 
 const TYPES_LEGAUX = LIBELLES_PIECES;
 
@@ -53,11 +52,7 @@ export default async function Profil({
     supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("organization_id", membre.organization_id).eq("kind", "redaction").gte("created_at", debutDuMois()),
   ]);
   const estConsultant = org?.org_type === "consultant";
-  let lienCV: string | null = null;
-  if (estConsultant && org?.cv_path) {
-    const { data: signe } = await clientAdmin().storage.from("cv").createSignedUrl(org.cv_path, 600);
-    lienCV = signe?.signedUrl ?? null;
-  }
+  const lienCV = estConsultant && org?.cv_path ? `/profil/cv?org=${org.id}` : null;
   const compteur = (n: number | null, q: number | null) => (q === null ? `${n ?? 0} (illimité)` : `${n ?? 0} / ${q}`);
 
   const C = (p: { id: string; label: string; children: React.ReactNode; aide?: string }) => (
