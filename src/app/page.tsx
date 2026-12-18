@@ -127,7 +127,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           <div className="lk-grille-fond" aria-hidden="true" />
           <div className="lk-hero-interieur">
             <div className="lk-hero-texte">
-              <p className="lk-badge"><span className="lk-badge-point" />AI-Powered Global Opportunities Intelligence</p>
+              <p className="lk-badge"><span className="lk-badge-point" />Veille mondiale des opportunités, propulsée par l'IA</p>
               <h1>Les opportunités mondiales, <span className="lk-degrade">désormais à votre portée.</span></h1>
               <p className="lk-chapo">
                 LIBAKU AI détecte, analyse et centralise les appels d'offres, financements, subventions et partenariats
@@ -247,6 +247,9 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
             {SECTEURS_VITRINE.map((s) => (
               <li key={s.nom}><Icone d={s.icone} taille={20} /><span>{s.nom}</span></li>
             ))}
+            {SECTEURS.length > SECTEURS_VITRINE.length && (
+              <li><span>et {SECTEURS.length - SECTEURS_VITRINE.length} autres secteurs</span></li>
+            )}
           </ul>
         </section>
 
