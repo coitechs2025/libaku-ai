@@ -333,6 +333,8 @@ async function opportunitesOuvertes() {
 }
 
 export async function scorerTout() {
+  // Les annonces dont la date limite est passee sont closes : elles ne sont plus proposees.
+  await db.from("opportunities").update({ status: "clos" }).eq("status", "ouvert").lt("deadline", new Date().toISOString());
   const { data: orgs, error } = await db.from("organizations").select("*");
   if (error) throw error;
   return scorerOrgs(orgs ?? [], await opportunitesOuvertes());
