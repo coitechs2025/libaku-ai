@@ -29,6 +29,9 @@ export default async function Pilotage() {
   if (!(await estAdminPlateforme(supabase, user.id))) redirect("/tableau-de-bord");
 
   const admin = clientAdmin();
+  // Espace utilise sur Supabase (plan gratuit : 500 Mo de base, 1 Go de fichiers).
+  const { data: espaceBrut } = await admin.rpc("libaku_espace");
+  const espace = (espaceBrut ?? { base: 0, fichiers: 0, nb_cv: 0, nb_fichiers: 0 }) as { base: number; fichiers: number; nb_cv: number; nb_fichiers: number };
   const depuis30 = new Date(Date.now() - 30 * J).toISOString();
   const [
     { data: orgsBrut }, { data: membres }, { data: refs }, { data: pieces }, { data: comptes },
@@ -144,6 +147,25 @@ export default async function Pilotage() {
         <div><span className="discret">Encaissé depuis le début</span><strong>{usd(caTotal)}</strong><small>{valides.length} paiement{valides.length > 1 ? "s" : ""} validé{valides.length > 1 ? "s" : ""}</small></div>
       </section>
 
+      <section className="carte pilotage-espace">
+        <h2 style={{ fontSize: 20, margin: 0 }}>Espace Supabase utilisé</h2>
+        <p className="discret" style={{ margin: "4px 0 16px", fontSize: 14 }}>Plan gratuit. Au-delà de 80 %, passer au plan Pro (25 $/mois : 8 Go de base, 100 Go de fichiers, sauvegardes quotidiennes).</p>
+        {[
+          { nom: "Base de données", utilise: espace.base, max: 500 * 1024 * 1024, detail: "annonces, profils, correspondances" },
+          { nom: "Fichiers", utilise: espace.fichiers, max: 1024 * 1024 * 1024, detail: `${espace.nb_cv} CV et ${espace.nb_fichiers - espace.nb_cv} autre${espace.nb_fichiers - espace.nb_cv > 1 ? "s" : ""} fichier${espace.nb_fichiers - espace.nb_cv > 1 ? "s" : ""} (logos)` },
+        ].map((j) => {
+          const pct = Math.min(100, (j.utilise / j.max) * 100);
+          const ton = pct >= 80 ? "alerte" : pct >= 60 ? "vigilance" : "ok";
+          return (
+            <div key={j.nom} className="jauge">
+              <div className="jauge-tete"><b>{j.nom}</b><span>{taille(j.utilise)} sur {taille(j.max)} · {pct < 1 ? pct.toFixed(1) : Math.round(pct)} %</span></div>
+              <div className="jauge-barre"><i className={ton} style={{ width: `${Math.max(pct, 0.8)}%` }} /></div>
+              <small className="discret">{j.detail}</small>
+            </div>
+          );
+        })}
+      </section>
+
       <h2 style={{ fontSize: 22, marginTop: 36 }}>Organisations ({orgs.length})</h2>
       <table className="tableau-simple">
         <thead><tr><th>Organisation</th><th>Contact</th><th>Inscrite le</th><th>Profil</th><th>Opport. 30 j</th><th>Statut</th></tr></thead>
@@ -186,4 +208,10 @@ export default async function Pilotage() {
       )}
     </CoquilleApp>
   );
+}
+
+function taille(octets: number) {
+  if (octets >= 1024 ** 3) return `${(octets / 1024 ** 3).toFixed(1)} Go`;
+  if (octets >= 1024 ** 2) return `${Math.round(octets / 1024 ** 2)} Mo`;
+  return `${Math.max(1, Math.round(octets / 1024))} Ko`;
 }
