@@ -721,10 +721,10 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
 @media (max-width: 760px) { .pc-choix-interets { grid-template-columns: 1fr; } }
 
 .pilotage-espace { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
-.jauge { display: flex; flex-direction: column; gap: 6px; }
-.jauge-tete { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; flex-wrap: wrap; }
-.jauge-barre { height: 10px; border-radius: 999px; background: var(--bord, #e3e8ef); overflow: hidden; }
-.jauge-barre i { display: block; height: 100%; border-radius: 999px; transition: width .4s; }
-.jauge-barre i.ok { background: #1f9d6b; }
-.jauge-barre i.vigilance { background: var(--ambre, #f7891f); }
-.jauge-barre i.alerte { background: #d33b3b; }
+.espace-jauge { display: flex; flex-direction: column; gap: 6px; }
+.espace-tete { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; flex-wrap: wrap; }
+.espace-barre { height: 10px; border-radius: 999px; background: var(--bord, #e3e8ef); overflow: hidden; }
+.espace-barre i { display: block; height: 100%; border-radius: 999px; transition: width .4s; }
+.espace-barre i.ok { background: #1f9d6b; }
+.espace-barre i.vigilance { background: var(--ambre, #f7891f); }
+.espace-barre i.alerte { background: #d33b3b; }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CoquilleApp } from "@/components/CoquilleApp";
 import { createClient } from "@/lib/supabase/server";
-import { calculerAcces, estAdminPlateforme, type OrgFacturation } from "@/lib/acces";
+import { calculerAcces, estAdminPlateforme, phasePilote, type OrgFacturation } from "@/lib/acces";
 import { formule } from "@/lib/formules";
 import { clientAdmin } from "@/lib/paiements";
 import { iaDisponible } from "@/lib/ia";
@@ -78,9 +78,11 @@ export default async function Pilotage() {
     ];
     return Math.round((c.filter(Boolean).length / c.length) * 100);
   };
+  const pilote = await phasePilote();
   const statut = (o: Org) => {
     const a = calculerAcces(o);
     if (a.exemptee) return { code: "exempt", libelle: "CO ITECH (exemptée)" };
+    if (pilote) return { code: "abonne", libelle: "Phase pilote · gratuit" };
     if (a.mode === "complet") {
       const jours = Math.ceil((new Date(a.payeJusqua!).getTime() - Date.now()) / J);
       return jours <= 7 ? { code: "expire-bientot", libelle: `Abonnée · expire dans ${jours} j` } : { code: "abonne", libelle: `Abonnée ${formule(a.planEffectif).nom}` };
@@ -157,9 +159,9 @@ export default async function Pilotage() {
           const pct = Math.min(100, (j.utilise / j.max) * 100);
           const ton = pct >= 80 ? "alerte" : pct >= 60 ? "vigilance" : "ok";
           return (
-            <div key={j.nom} className="jauge">
-              <div className="jauge-tete"><b>{j.nom}</b><span>{taille(j.utilise)} sur {taille(j.max)} · {pct < 1 ? pct.toFixed(1) : Math.round(pct)} %</span></div>
-              <div className="jauge-barre"><i className={ton} style={{ width: `${Math.max(pct, 0.8)}%` }} /></div>
+            <div key={j.nom} className="espace-jauge">
+              <div className="espace-tete"><b>{j.nom}</b><span>{taille(j.utilise)} sur {taille(j.max)} · {pct < 1 ? pct.toFixed(1) : Math.round(pct)} %</span></div>
+              <div className="espace-barre"><i className={ton} style={{ width: `${Math.max(pct, 0.8)}%` }} /></div>
               <small className="discret">{j.detail}</small>
             </div>
           );
