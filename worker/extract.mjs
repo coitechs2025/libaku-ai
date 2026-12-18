@@ -7,7 +7,7 @@ import { normaliser, sha256 } from "./lib/util.mjs";
 const MODELE = process.env.LLM_MODEL ?? "claude-haiku-5-5";
 const LOT = Math.max(Number(process.env.EXTRACT_BATCH_SIZE ?? 0), 32);
 // Garde-fou de depense IA : nombre maximal de pages lues par l'IA par jour (UTC).
-const MAX_PAR_JOUR = Number(process.env.EXTRACT_MAX_PER_DAY ?? 200);
+const MAX_PAR_JOUR = Number(process.env.EXTRACT_MAX_PER_DAY ?? 600); // phase pilote : plafond releve
 const PARALLELE = Number(process.env.EXTRACT_PARALLEL ?? 4);
 
 const CONSIGNE = `Tu es l'assistant d'extraction de Libaku AI. On te donne le texte d'une page web

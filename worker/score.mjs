@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Etape 3 : score 0-100 de chaque opportunite ouverte pour chaque organisation.
 //
 // Methode (documentee pour les clients sur /methode-score) :
@@ -215,13 +216,37 @@ function calculerIdf(opps) {
   return idf;
 }
 
+// --- Stabilite du score ---------------------------------------------------------------
+// Un score ne change que si l'information change : le profil (ou ses references, pieces, CV),
+// l'annonce elle-meme, ou le palier de delai (plus de 14 jours, 7 a 14, 2 a 7, moins de 2).
+// L'arrivee de nouvelles annonces dans le corpus ne modifie plus les scores deja calcules.
+const empreinte = (x) => createHash("sha1").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+const CHAMPS_ORG = ["org_type", "profil_individuel", "interets", "description", "sectors", "keywords", "countries", "technologies",
+  "amount_min_usd", "amount_max_usd", "startup_stage", "created_year", "employees_range", "women_led", "founders_under_35",
+  "headline", "education", "years_experience", "languages", "cv_text"];
+function empreinteOrg(org, pieces, refs) {
+  return empreinte([CHAMPS_ORG.map((c) => org[c] ?? null), pieces, refs.map((r) => [r.title, r.description, r.sectors])]);
+}
+function palierDelai(deadline) {
+  if (!deadline) return "sans";
+  const jours = (new Date(deadline).getTime() - Date.now()) / 86_400_000;
+  return jours >= 14 ? "14+" : jours >= 7 ? "7-14" : jours >= 2 ? "2-7" : "<2";
+}
+const CHAMPS_OPP = ["title", "title_fr", "deadline", "amount_usd", "countries", "sectors", "eligible_org_types", "family", "audience",
+  "status", "required_documents", "max_company_age_years", "startup_stages", "women_led_only"];
+function empreinteOpp(opp) {
+  return empreinte([CHAMPS_OPP.map((c) => opp[c] ?? null), palierDelai(opp.deadline)]);
+}
+
 async function chargerContexteOrg(org, idf) {
   const [{ data: legal }, { data: refs }] = await Promise.all([
     db.from("legal_info").select("doc_type, expires_at").eq("organization_id", org.id),
     db.from("org_experiences").select("title, description, sectors").eq("organization_id", org.id),
   ]);
+  const piecesValides = new Set((legal ?? []).filter((l) => !l.expires_at || new Date(l.expires_at) > new Date()).map((l) => l.doc_type));
   return {
-    piecesValides: new Set((legal ?? []).filter((l) => !l.expires_at || new Date(l.expires_at) > new Date()).map((l) => l.doc_type)),
+    empreinte: empreinteOrg(org, [...piecesValides].sort(), refs ?? []),
+    piecesValides,
     vProfil: vecteur(jetons(texteProfil(org)), idf),
     voc: vocabulaire(texteProfil(org)),
     vRefs: [
@@ -239,18 +264,35 @@ async function scorerOrgs(orgs, opps) {
   for (const org of orgs) {
     const ctx = await chargerContexteOrg(org, idf);
     const vise = (o) => estVisee(org, o);
-    const lignes = opps.map((opp, i) => {
-      if (!vise(opp)) return null;
+    // Scores deja calcules : conserves tant que ni le profil ni l'annonce n'ont change.
+    const existants = new Map();
+    for (let p = 0; ; p += 1000) {
+      const { data } = await db.from("matches").select("opportunity_id, score, score_details").eq("organization_id", org.id).range(p, p + 999);
+      (data ?? []).forEach((m) => existants.set(m.opportunity_id, m));
+      if (!data || data.length < 1000) break;
+    }
+    const gardees = new Set();
+    const lignes = [];
+    opps.forEach((opp, i) => {
+      if (!vise(opp)) return;
+      const cle = `${ctx.empreinte}:${empreinteOpp(opp)}`;
+      const ancien = existants.get(opp.id);
+      if (ancien && ancien.score_details?.empreinte === cle) {
+        if (ancien.score >= 25) gardees.add(opp.id); // inchange : on ne touche a rien
+        return;
+      }
       const r = scorer(org, opp, { ...ctx, vOpp: vOpps[i] });
-      return {
+      if (r.score < 25) return; // sous 25, l'annonce n'est pas proposee
+      gardees.add(opp.id);
+      lignes.push({
         organization_id: org.id,
         opportunity_id: opp.id,
         score: r.score,
         explanation: r.explication,
         missing_documents: r.manquantes,
-        score_details: r.details,
-      };
-    }).filter((l) => l && l.score >= 25); // sous 25, l'annonce n'est pas proposee
+        score_details: { ...r.details, empreinte: cle },
+      });
+    });
 
     // Mise a jour du score sans ecraser le statut, le favori ni l'avis du client.
     for (let i = 0; i < lignes.length; i += 200) {
@@ -258,17 +300,16 @@ async function scorerOrgs(orgs, opps) {
       if (error) throw error;
     }
     // Les anciennes correspondances devenues trop faibles disparaissent (sauf si le client les suit).
-    const gardees = new Set(lignes.map((l) => l.opportunity_id));
     const aRetirer = opps.filter((o) => !gardees.has(o.id)).map((o) => o.id);
     for (let i = 0; i < aRetirer.length; i += 200) {
       await db.from("matches").delete().eq("organization_id", org.id).eq("status", "a_etudier").eq("is_favorite", false)
         .in("opportunity_id", aRetirer.slice(i, i + 200));
     }
     // Essai gratuit : la premiere collecte qui trouve des opportunites fixe la fin de l'essai.
-    if (lignes.length && !org.billing_exempt && !org.trial_ends_at) {
+    if (gardees.size && !org.billing_exempt && !org.trial_ends_at) {
       await db.from("organizations").update({ trial_ends_at: new Date().toISOString() }).eq("id", org.id).is("trial_ends_at", null);
     }
-    n += lignes.length;
+    n += gardees.size;
   }
   return n;
 }
