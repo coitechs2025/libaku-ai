@@ -2,6 +2,7 @@
 // opportunites (10 ou 80), plus un bilan quotidien pour le gestionnaire (CO ITECH).
 import { db } from "./lib/db.mjs";
 import { envoyerMail, mailDisponible } from "./lib/mail.mjs";
+import { RAISONS, lienBlocage } from "./lib/blocages.mjs";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://libakuai.com";
 const ADMIN = process.env.ADMIN_ALERT_EMAIL || "c.masimango@libakuai.com";
@@ -102,6 +103,11 @@ export async function relancerInacheves({ jusqua = Infinity } = {}) {
     const corps = `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${nom}<br>Votre compte Libaku AI est créé, mais votre profil n'est pas encore terminé. Sans profil, Libaku ne peut pas encore vous envoyer ${pour} qui vous correspondent.</p>
 <p style="font-size:15px;line-height:1.6;margin:0 0 12px">Il vous reste une seule étape : ${etape}</p>
 <p style="margin:22px 0 10px"><a href="${lien}" style="background:#f7891f;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:24px;display:inline-block">Terminer mon inscription</a></p>
+<div style="margin:26px 0 8px;padding:16px;border:1px solid #e3e8f2;border-radius:12px;background:#fafbfe">
+<p style="font-size:15px;font-weight:bold;margin:0 0 4px">Qu'est-ce qui vous a arrêté ?</p>
+<p style="font-size:13px;color:#5b6b8c;margin:0 0 10px">Un seul clic suffit, cela nous aide beaucoup à améliorer Libaku :</p>
+${Object.entries(RAISONS).map(([k, t]) => `<a href="${lienBlocage(SITE, u.id, k)}" style="display:block;margin:6px 0;padding:10px 12px;border:1px solid #d5dcea;border-radius:10px;color:#071a45;text-decoration:none;font-size:14px;background:#fff">${esc(t)}</a>`).join("")}
+</div>
 <p style="font-size:13px;color:#5b6b8c;margin:14px 0 0">Connectez-vous avec votre adresse ${esc(u.email)} et le mot de passe choisi à l'inscription. Une question ? Répondez simplement à cet e-mail. Libaku est gratuit pendant la phase pilote.</p>`;
     try {
       await envoyerMail({ a: u.email, sujet: "Votre profil Libaku AI vous attend", html: gabarit("Plus qu'une étape pour recevoir vos opportunités", corps),
@@ -138,7 +144,7 @@ export async function envoyerBilanAdmin(bilanAlertes) {
 <ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${nouveaux.map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)}${avec.has(u.id) ? " ✅ profil terminé" : " ⏳ profil inachevé"}`)).join("") || li("Aucun")}</ul>
 <p style="font-size:15px;margin:0 0 6px"><b>${(orgs24 ?? []).length}</b> profil${(orgs24 ?? []).length > 1 ? "s" : ""} créé${(orgs24 ?? []).length > 1 ? "s" : ""} en 24 h</p>
 <p style="font-size:15px;margin:14px 0 6px">⏳ <b>${inacheves.length}</b> inscription${inacheves.length > 1 ? "s" : ""} inachevée${inacheves.length > 1 ? "s" : ""} · <b>${bilanAlertes?.relances ?? 0}</b> rappel${(bilanAlertes?.relances ?? 0) > 1 ? "s" : ""} envoyé${(bilanAlertes?.relances ?? 0) > 1 ? "s" : ""} ce matin</p>
-<ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${inacheves.slice(0, 20).map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)} · ${(u.app_metadata?.relances?.n ?? 0)}/5 rappel(s)`)).join("") || li("Aucune")}</ul>
+<ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${inacheves.slice(0, 20).map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)} · ${(u.app_metadata?.relances?.n ?? 0)}/5 rappel(s)${u.app_metadata?.blocage ? ` · <b>bloqué : ${esc(RAISONS[u.app_metadata.blocage.raison] ?? "?")}</b>` : ""}`)).join("") || li("Aucune")}</ul>
 <p style="font-size:15px;margin:14px 0 6px">📰 <b>${opps24 ?? 0}</b> nouvelle${(opps24 ?? 0) > 1 ? "s" : ""} opportunité${(opps24 ?? 0) > 1 ? "s" : ""} en 24 h · <b>${ouvertes ?? 0}</b> ouvertes</p>
 <p style="font-size:15px;margin:6px 0">✉️ <b>${bilanAlertes?.envoyes ?? 0}</b> alerte${(bilanAlertes?.envoyes ?? 0) > 1 ? "s" : ""} envoyée${(bilanAlertes?.envoyes ?? 0) > 1 ? "s" : ""} aux inscrits (${bilanAlertes?.signalees ?? 0} opportunités signalées${bilanAlertes?.erreurs ? `, ${bilanAlertes.erreurs} échec(s)` : ""})</p>
 <p style="font-size:15px;margin:6px 0">🔌 Sources en panne : ${(pannes ?? []).map((s) => esc(s.name)).join(", ") || "aucune"}</p>

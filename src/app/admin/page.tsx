@@ -1,3 +1,4 @@
+import { RAISONS } from "../../../worker/lib/blocages.mjs";
 import { nomProfilIndividuel } from "@/lib/individus";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -227,7 +228,7 @@ export default async function Pilotage() {
           <h2 style={{ fontSize: 22, marginTop: 36 }}>Inscriptions inachevées ({sansOrganisation.length})</h2>
           <p className="discret" style={{ marginTop: 4 }}>Comptes créés, mais le profil n'a pas été terminé (CV non déposé, formulaire abandonné) : à relancer par e-mail ou WhatsApp.</p>
           <table className="tableau-simple">
-            <thead><tr><th>Nom</th><th>Profil choisi</th><th>E-mail</th><th>Créé le</th><th>Rappels envoyés</th></tr></thead>
+            <thead><tr><th>Nom</th><th>Profil choisi</th><th>E-mail</th><th>Créé le</th><th>Rappels envoyés</th><th>Ce qui l'a arrêté</th></tr></thead>
             <tbody>
               {sansOrganisation.map((u) => {
                 const p = u.user_metadata?.profil_type as string | undefined;
@@ -238,6 +239,7 @@ export default async function Pilotage() {
                     <td><a href={`mailto:${u.email}?subject=${encodeURIComponent("Finalisez votre profil Libaku AI")}`}>{u.email}</a></td>
                     <td>{quand(u.created_at)}</td>
                     <td>{((u.app_metadata?.relances as { n?: number } | undefined)?.n ?? 0)} / 5</td>
+                    <td>{(() => { const b = u.app_metadata?.blocage as { raison?: string } | undefined; return b?.raison ? <b>{(RAISONS as Record<string, string>)[b.raison] ?? b.raison}</b> : <span className="discret">pas encore répondu</span>; })()}</td>
                   </tr>
                 );
               })}
