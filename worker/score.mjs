@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { db } from "./lib/db.mjs";
 import { normaliser } from "./lib/util.mjs";
+import { verifierMetiers } from "./metier.mjs";
 
 const PIECES_LEGALES = {
   rccm: ["rccm", "registre de commerce", "registre du commerce"],
@@ -154,6 +155,12 @@ export function estVisee(org, o) {
   return aud !== "consultant";
 }
 
+// Mots trop generaux pour prouver un metier : ils ne comptent pas comme « mot-cle trouve ».
+const GENERIQUES = new Set(["formation", "formations", "etude", "etudes", "evaluation", "evaluations", "gestion", "appui", "projet", "projets",
+  "developpement", "renforcement", "capacites", "programme", "programmes", "consultant", "consultance", "expert", "expertise", "mission",
+  "analyse", "suivi", "recherche", "assistance", "conseil", "accompagnement", "management", "coordination", "communication", "training",
+  "research", "project", "development", "support", "services", "service", "education", "sante", "jeunesse", "femmes", "genre"]);
+
 function scorer(org, opp, ctx) {
   const raisons = [];
   const plafonds = [];
@@ -161,7 +168,7 @@ function scorer(org, opp, ctx) {
   // 1. Pertinence thematique (0-45)
   const cos = cosinus(ctx.vProfil, ctx.vOpp);
   const texteOpp = ` ${normaliser(texteOpportunite(opp))} `;
-  const exacts = [...new Set((org.keywords ?? []).map(normaliser).filter((k) => k.length > 2 && texteOpp.includes(` ${k}`)))];
+  const exacts = [...new Set((org.keywords ?? []).map(normaliser).filter((k) => k.length > 2 && !GENERIQUES.has(k) && texteOpp.includes(` ${k}`)))];
   // Seuil de bruit : sous 0,035 de similarite, deux textes francais n'ont en pratique rien en commun.
   const pertinence = Math.round(37 * sature(Math.max(0, cos - 0.035), 0.05) + Math.min(8, exacts.length * 3));
   const communs = termesCommuns(ctx.vProfil, ctx.vOpp);
@@ -292,7 +299,7 @@ async function chargerContexteOrg(org, idf) {
   };
 }
 
-async function scorerOrgs(orgs, opps) {
+async function scorerOrgs(orgs, opps, { jusqua = Infinity, maxAppels = 2 } = {}) {
   const idf = calculerIdf(opps);
   const vOpps = opps.map((o) => vecteur(jetons(texteOpportunite(o)), idf));
   let n = 0;
@@ -313,7 +320,7 @@ async function scorerOrgs(orgs, opps) {
       const cle = `${ctx.empreinte}:${empreinteOpp(opp)}`;
       const ancien = existants.get(opp.id);
       if (ancien && ancien.score_details?.empreinte === cle) {
-        if (ancien.score >= 25) gardees.add(opp.id); // inchange : on ne touche a rien
+        if ((ancien.score_details?.lexical ?? ancien.score) >= 25) gardees.add(opp.id); // inchange : on ne touche a rien
         return;
       }
       const r = scorer(org, opp, { ...ctx, vOpp: vOpps[i] });
@@ -325,7 +332,7 @@ async function scorerOrgs(orgs, opps) {
         score: r.score,
         explanation: r.explication,
         missing_documents: r.manquantes,
-        score_details: { ...r.details, empreinte: cle },
+        score_details: { ...r.details, empreinte: cle, lexical: r.score },
       });
     });
 
@@ -346,6 +353,12 @@ async function scorerOrgs(orgs, opps) {
     }
     n += gardees.size;
   }
+  // Profils individuels : un recruteur IA verifie que le metier correspond vraiment (pas seulement un mot commun).
+  try {
+    await verifierMetiers(orgs, new Map(opps.map((o) => [o.id, o])), { jusqua, maxAppels });
+  } catch (e) {
+    console.error("[metier]", e.message);
+  }
   return n;
 }
 
@@ -355,19 +368,19 @@ async function opportunitesOuvertes() {
   return data ?? [];
 }
 
-export async function scorerTout() {
+export async function scorerTout({ jusqua = Infinity, maxAppels = 2 } = {}) {
   // Les annonces dont la date limite est passee sont closes : elles ne sont plus proposees.
   await db.from("opportunities").update({ status: "clos" }).eq("status", "ouvert").lt("deadline", new Date().toISOString());
   const { data: orgs, error } = await db.from("organizations").select("*");
   if (error) throw error;
-  return scorerOrgs(orgs ?? [], await opportunitesOuvertes());
+  return scorerOrgs(orgs ?? [], await opportunitesOuvertes(), { jusqua, maxAppels });
 }
 
 // Premiere collecte d'une organisation qui vient de s'inscrire (appelee a la fin du parcours).
-export async function scorerOrganisation(orgId) {
+export async function scorerOrganisation(orgId, { jusqua = Date.now() + 90_000, maxAppels = 3 } = {}) {
   const { data: org, error } = await db.from("organizations").select("*").eq("id", orgId).single();
   if (error) throw error;
-  return scorerOrgs([org], await opportunitesOuvertes());
+  return scorerOrgs([org], await opportunitesOuvertes(), { jusqua, maxAppels });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

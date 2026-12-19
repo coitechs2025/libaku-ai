@@ -34,10 +34,12 @@ export async function envoyerAlertes({ jusqua = Infinity } = {}) {
     if (Date.now() > jusqua) break;
     if (!org.onboarding_completed_at) continue;
     const { data: matchs } = await db.from("matches")
-      .select("id, score, opportunities!inner(title, title_fr, issuer, deadline, family, status)")
+      .select("id, score, score_details, opportunities!inner(title, title_fr, issuer, deadline, family, status)")
       .eq("organization_id", org.id).is("alerted_at", null).gte("score", SEUIL)
       .eq("opportunities.status", "ouvert").order("score", { ascending: false }).limit(500);
-    const valides = (matchs ?? []).filter((m) => !m.opportunities.deadline || m.opportunities.deadline > maintenant);
+    const valides = (matchs ?? []).filter((m) => (!m.opportunities.deadline || m.opportunities.deadline > maintenant)
+      // Profil individuel : seulement les offres dont le metier a ete verifie par le recruteur IA.
+      && (org.org_type !== "consultant" || (m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte && m.score_details.metier.retenu)));
     if (!valides.length) continue;
     let a = org.alert_email;
     if (!a) {

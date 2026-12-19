@@ -61,6 +61,7 @@ export default async function TableauDeBord({
     )
     .eq("organization_id", membre.organization_id)
     .neq("status", "ignore")
+    .gte("score", 25) // sous 25 : ecartee (hors metier selon la verification du CV)
     .order("score", { ascending: false })
     .limit(200);
 

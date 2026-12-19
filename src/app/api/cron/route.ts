@@ -52,9 +52,9 @@ export async function GET(request: Request) {
 
     bilan.pages = await collecterTout({ jusqua: debut + 50_000 });
     bilan.opportunites = process.env.ANTHROPIC_API_KEY
-      ? await extraireLot({ jusqua: debut + 108_000 })
+      ? await extraireLot({ jusqua: debut + 82_000 })
       : "extraction en attente de la cle IA";
-    bilan.correspondances = await scorerTout();
+    bilan.correspondances = await scorerTout({ jusqua: debut + 116_000, maxAppels: 2 });
   } catch (e) {
     erreur = e instanceof Error ? e.message : String(e);
   }
