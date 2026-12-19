@@ -131,3 +131,11 @@ export async function basculerPilote(formData: FormData) {
   await clientAdmin().from("app_settings").upsert({ key: "pilote", value: { actif }, updated_at: new Date().toISOString() });
   revalidatePath("/", "layout");
 }
+
+// Envoi immediat des alertes groupees et du bilan du gestionnaire (bouton du Pilotage).
+export async function envoyerAlertesMaintenant() {
+  await exigerAdmin();
+  const { tourneeQuotidienne } = await import("../../worker/alertes.mjs");
+  await tourneeQuotidienne({ forcer: true });
+  revalidatePath("/admin");
+}

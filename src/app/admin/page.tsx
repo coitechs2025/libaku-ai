@@ -1,3 +1,4 @@
+import { nomProfilIndividuel } from "@/lib/individus";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CoquilleApp } from "@/components/CoquilleApp";
@@ -6,6 +7,7 @@ import { calculerAcces, estAdminPlateforme, phasePilote, type OrgFacturation } f
 import { formule } from "@/lib/formules";
 import { clientAdmin } from "@/lib/paiements";
 import { iaDisponible } from "@/lib/ia";
+import { envoyerAlertesMaintenant } from "@/app/paiement";
 
 export const metadata = { title: "Pilotage — Libaku AI" };
 export const dynamic = "force-dynamic";
@@ -18,7 +20,7 @@ const usd = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits:
 type Org = OrgFacturation & {
   id: string; name: string; created_at: string; org_type: string | null; description: string | null; sectors: string[] | null;
   keywords: string[] | null; countries: string[] | null; logo_url: string | null; whatsapp_number: string | null; alert_email: string | null;
-  cv_path: string | null; education: string[] | null;
+  cv_path: string | null; education: string[] | null; profil_individuel: string | null; headline: string | null;
 };
 
 // Tableau de pilotage de CO ITECH SOLUTIONS : comptes, profils, essais, abonnements, paiements, collecte, IA.
@@ -36,9 +38,9 @@ export default async function Pilotage() {
   const [
     { data: orgsBrut }, { data: membres }, { data: refs }, { data: pieces }, { data: comptes },
     { data: demandes }, { data: matchs }, { data: sources }, { data: dernierCron }, enAttenteIA, iaActive,
-    { count: nbOpps }, { count: oppsSemaine },
+    { count: nbOpps }, { count: oppsSemaine }, { data: reglageAlertes },
   ] = await Promise.all([
-    admin.from("organizations").select("id, name, created_at, org_type, description, sectors, keywords, countries, logo_url, whatsapp_number, alert_email, plan, billing_exempt, trial_ends_at, paid_until, cv_path, education").order("created_at", { ascending: false }),
+    admin.from("organizations").select("id, name, created_at, org_type, description, sectors, keywords, countries, logo_url, whatsapp_number, alert_email, plan, billing_exempt, trial_ends_at, paid_until, cv_path, education, profil_individuel, headline").order("created_at", { ascending: false }),
     admin.from("members").select("user_id, organization_id, role, full_name"),
     admin.from("org_experiences").select("organization_id"),
     admin.from("legal_info").select("organization_id"),
@@ -51,7 +53,10 @@ export default async function Pilotage() {
     iaDisponible(),
     admin.from("opportunities").select("id", { count: "exact", head: true }).eq("status", "ouvert"),
     admin.from("opportunities").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * J).toISOString()),
+    admin.from("app_settings").select("value, updated_at").eq("key", "alertes").maybeSingle(),
   ]);
+  const mailOk = !!process.env.SMTP_PASSWORD;
+  const derniereAlerte = reglageAlertes?.value as { date?: string; envoyes?: number; signalees?: number; erreurs?: number } | undefined;
 
   const orgs = (orgsBrut ?? []) as Org[];
   const utilisateurs = comptes?.users ?? [];
@@ -109,10 +114,12 @@ export default async function Pilotage() {
   const sourcesPanne = (sources ?? []).filter((s) => s.connector && s.health === "en_panne").length;
 
   const tuiles: { v: string | number; l: string; ton?: "alerte" | "ok" | "info"; lien?: string }[] = [
-    { v: orgs.length, l: "organisations inscrites", ton: "info" },
+    { v: orgs.filter((o) => o.org_type !== "consultant").length, l: "organisations", ton: "info" },
+    { v: orgs.filter((o) => o.org_type === "consultant" && (o.profil_individuel ?? "consultant") === "consultant").length, l: "consultants indépendants", ton: "info" },
+    { v: orgs.filter((o) => o.org_type === "consultant" && o.profil_individuel && o.profil_individuel !== "consultant").length, l: "enseignants, chercheurs, étudiants", ton: "info" },
     { v: nouveaux7, l: "nouvelles cette semaine" },
     { v: utilisateurs.length, l: "comptes utilisateurs" },
-    { v: sansOrganisation.length, l: "comptes sans organisation (inscription inachevée)", ton: sansOrganisation.length ? "alerte" : undefined },
+    { v: sansOrganisation.length, l: "inscriptions inachevées (à relancer)", ton: sansOrganisation.length ? "alerte" : undefined },
     { v: incomplets.length, l: "profils incomplets (< 75 %)", ton: incomplets.length ? "alerte" : undefined },
     { v: nb("essai"), l: "en essai gratuit" },
     { v: nb("abonne") + nb("expire-bientot"), l: "abonnés actifs", ton: "ok" },
@@ -149,6 +156,22 @@ export default async function Pilotage() {
         <div><span className="discret">Encaissé depuis le début</span><strong>{usd(caTotal)}</strong><small>{valides.length} paiement{valides.length > 1 ? "s" : ""} validé{valides.length > 1 ? "s" : ""}</small></div>
       </section>
 
+      <section className="carte pilotage-alertes">
+        <div>
+          <h2 style={{ fontSize: 20, margin: 0 }}>Alertes e-mail aux inscrits</h2>
+          <p className="discret" style={{ margin: "4px 0 0", fontSize: 14 }}>
+            {mailOk
+              ? <>Un seul e-mail par inscrit et par jour (vers 7 h), regroupant toutes ses nouvelles opportunités ; vous recevez le bilan quotidien sur c.masimango@libakuai.com.{derniereAlerte?.date ? ` Dernier envoi : ${quand(reglageAlertes?.updated_at)} · ${derniereAlerte.envoyes ?? 0} e-mail(s), ${derniereAlerte.signalees ?? 0} opportunité(s)${derniereAlerte.erreurs ? `, ${derniereAlerte.erreurs} échec(s)` : ""}.` : " Aucun envoi pour l'instant."}</>
+              : <>Pas encore actif : ajoutez la variable <b>SMTP_PASSWORD</b> (mot de passe de noreply@libakuai.com) dans hPanel, puis redéployez.</>}
+          </p>
+        </div>
+        {mailOk && (
+          <form action={envoyerAlertesMaintenant}>
+            <button className="btn btn-foret">Envoyer maintenant</button>
+          </form>
+        )}
+      </section>
+
       <section className="carte pilotage-espace">
         <h2 style={{ fontSize: 20, margin: 0 }}>Espace Supabase utilisé</h2>
         <p className="discret" style={{ margin: "4px 0 16px", fontSize: 14 }}>Plan gratuit. Au-delà de 80 %, passer au plan Pro (25 $/mois : 8 Go de base, 100 Go de fichiers, sauvegardes quotidiennes).</p>
@@ -168,42 +191,56 @@ export default async function Pilotage() {
         })}
       </section>
 
-      <h2 style={{ fontSize: 22, marginTop: 36 }}>Organisations ({orgs.length})</h2>
-      <table className="tableau-simple">
-        <thead><tr><th>Organisation</th><th>Contact</th><th>Inscrite le</th><th>Profil</th><th>Opport. 30 j</th><th>Statut</th></tr></thead>
-        <tbody>
-          {lignes.map(({ o, s, pct, contact }) => (
-            <tr key={o.id}>
-              <td><b>{o.name}</b><br /><span className="discret" style={{ fontSize: 12.5 }}>{o.org_type ?? "type ?"} · {(o.countries ?? []).join(", ") || "pays ?"}</span></td>
-              <td>{contact?.nom ?? "—"}<br /><span className="discret" style={{ fontSize: 12.5 }}>{contact?.email}{o.whatsapp_number ? ` · ${o.whatsapp_number}` : ""}</span></td>
-              <td>{dateFr(o.created_at)}</td>
-              <td>
-                <div className="pilotage-jauge" aria-label={`Profil complet à ${pct} %`}><span style={{ width: `${pct}%` }} className={pct < 75 ? "faible" : ""} /></div>
-                <span style={{ fontSize: 12.5 }}>{pct} % · {o.org_type === "consultant" ? (o.cv_path ? "CV déposé" : "sans CV") : `${nbRefs[o.id] ?? 0} réf. · ${nbPieces[o.id] ?? 0} pièces`}</span>
-              </td>
-              <td>{nbMatchs[o.id] ?? 0}</td>
-              <td><span className={`pilotage-statut st-${s.code}`}>{s.libelle}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {RUBRIQUES.map((r) => {
+        const liste = lignes.filter(({ o }) => r.garde(o));
+        return (
+          <section key={r.cle} className="pilotage-rubrique">
+            <h2 style={{ fontSize: 22, marginTop: 36 }}>{r.icone} {r.titre} <span className="pilotage-compte">{liste.length}</span></h2>
+            {liste.length === 0 ? (
+              <p className="discret" style={{ margin: "6px 0 0" }}>Aucun inscrit pour l'instant.</p>
+            ) : (
+              <table className="tableau-simple">
+                <thead><tr><th>{r.colonne}</th><th>Contact</th><th>Inscrit le</th><th>Profil</th><th>Opport. 30 j</th><th>Statut</th></tr></thead>
+                <tbody>
+                  {liste.map(({ o, s, pct, contact }) => (
+                    <tr key={o.id}>
+                      <td><b>{o.name}</b><br /><span className="discret" style={{ fontSize: 12.5 }}>{r.cle === "organisation" ? (o.org_type ?? "type ?") : (o.headline ?? nomProfilIndividuel(o.profil_individuel))} · {(o.countries ?? []).join(", ") || "pays ?"}</span></td>
+                      <td>{contact?.nom ?? "—"}<br /><span className="discret" style={{ fontSize: 12.5 }}>{contact?.email}{o.whatsapp_number ? ` · ${o.whatsapp_number}` : ""}</span></td>
+                      <td>{dateFr(o.created_at)}</td>
+                      <td>
+                        <div className="pilotage-jauge" aria-label={`Profil complet à ${pct} %`}><span style={{ width: `${pct}%` }} className={pct < 75 ? "faible" : ""} /></div>
+                        <span style={{ fontSize: 12.5 }}>{pct} % · {o.org_type === "consultant" ? (o.cv_path ? "CV déposé" : "sans CV") : `${nbRefs[o.id] ?? 0} réf. · ${nbPieces[o.id] ?? 0} pièces`}</span>
+                      </td>
+                      <td>{nbMatchs[o.id] ?? 0}</td>
+                      <td><span className={`pilotage-statut st-${s.code}`}>{s.libelle}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        );
+      })}
 
       {sansOrganisation.length > 0 && (
         <>
           <h2 style={{ fontSize: 22, marginTop: 36 }}>Inscriptions inachevées ({sansOrganisation.length})</h2>
-          <p className="discret" style={{ marginTop: 4 }}>Comptes créés sans profil d'organisation : à relancer.</p>
+          <p className="discret" style={{ marginTop: 4 }}>Comptes créés, mais le profil n'a pas été terminé (CV non déposé, formulaire abandonné) : à relancer par e-mail ou WhatsApp.</p>
           <table className="tableau-simple">
-            <thead><tr><th>E-mail</th><th>Nom</th><th>Créé le</th><th>Dernière connexion</th><th>E-mail confirmé</th></tr></thead>
+            <thead><tr><th>Nom</th><th>Profil choisi</th><th>E-mail</th><th>Créé le</th><th>Dernière connexion</th></tr></thead>
             <tbody>
-              {sansOrganisation.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.email}</td>
-                  <td>{(u.user_metadata?.full_name as string | undefined) ?? "—"}</td>
-                  <td>{dateFr(u.created_at)}</td>
-                  <td>{quand(u.last_sign_in_at)}</td>
-                  <td>{u.email_confirmed_at ? "Oui" : "Non"}</td>
-                </tr>
-              ))}
+              {sansOrganisation.map((u) => {
+                const p = u.user_metadata?.profil_type as string | undefined;
+                return (
+                  <tr key={u.id}>
+                    <td><b>{(u.user_metadata?.full_name as string | undefined) ?? "—"}</b>{u.user_metadata?.org_name ? <><br /><span className="discret" style={{ fontSize: 12.5 }}>{String(u.user_metadata.org_name)}</span></> : null}</td>
+                    <td>{p === "consultant" ? "💼 Consultant" : p === "academique" ? "🎓 Enseignant / chercheur / étudiant" : p === "organisation" ? "🏢 Organisation" : "—"}</td>
+                    <td><a href={`mailto:${u.email}?subject=${encodeURIComponent("Finalisez votre profil Libaku AI")}`}>{u.email}</a></td>
+                    <td>{quand(u.created_at)}</td>
+                    <td>{quand(u.last_sign_in_at)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </>
@@ -217,3 +254,12 @@ function taille(octets: number) {
   if (octets >= 1024 ** 2) return `${Math.round(octets / 1024 ** 2)} Mo`;
   return `${Math.max(1, Math.round(octets / 1024))} Ko`;
 }
+
+type OrgRubrique = { org_type: string | null; profil_individuel?: string | null };
+const RUBRIQUES: { cle: string; titre: string; icone: string; colonne: string; garde: (o: OrgRubrique) => boolean }[] = [
+  { cle: "organisation", titre: "Organisations", icone: "🏢", colonne: "Organisation", garde: (o) => o.org_type !== "consultant" },
+  { cle: "consultant", titre: "Consultants indépendants", icone: "💼", colonne: "Consultant",
+    garde: (o) => o.org_type === "consultant" && (o.profil_individuel ?? "consultant") === "consultant" },
+  { cle: "academique", titre: "Enseignants, chercheurs et étudiants", icone: "🎓", colonne: "Personne",
+    garde: (o) => o.org_type === "consultant" && (o.profil_individuel === "enseignant_chercheur" || o.profil_individuel === "etudiant") },
+];

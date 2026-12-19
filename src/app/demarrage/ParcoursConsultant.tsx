@@ -32,6 +32,7 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
   const [envoi, setEnvoi] = useState(false);
   const [lecture, setLecture] = useState(false);
   const [cv, setCv] = useState<File | null>(null);
+  const [sansCV, setSansCV] = useState(false);
   const [luDepuisCV, setLuDepuisCV] = useState(false);
 
   const [nom, setNom] = useState(nomInitial);
@@ -60,9 +61,11 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
     setLecture(true);
     const fd = new FormData();
     fd.append("cv", f);
-    const r = await lireCV(fd);
+    let r: Awaited<ReturnType<typeof lireCV>>;
+    try { r = await lireCV(fd); }
+    catch { r = { erreur: "Lecture du CV impossible pour le moment. Vous pouvez continuer et remplir les champs vous-même." }; }
     setLecture(false);
-    if (r.erreur || !r.extrait) { setErreur(r.erreur ?? "Lecture impossible."); return; }
+    if (r.erreur || !r.extrait) { setErreur(`${r.erreur ?? "Lecture impossible."} Cliquez sur « Continuer » pour compléter à la main.`); return; }
     const x = r.extrait;
     if (x.nom) setNom(x.nom);
     if (x.titre) setTitre(x.titre);
@@ -81,7 +84,7 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
   }
 
   const manque = [
-    !cv ? "votre CV au format PDF" : "",
+    !cv && !sansCV ? "votre CV au format PDF (ou choisissez « remplir à la main »)" : "",
     !nom.trim() ? "votre nom complet" : !titre.trim() ? "votre titre professionnel" : "",
     interets.length === 0 ? "au moins un type d'opportunité recherché" : motsCles.length < 3 ? "au moins 3 compétences ou mots-clés" : !email.trim() && !telephone.trim() ? "un e-mail ou un numéro WhatsApp" : "",
   ][etape];
@@ -162,6 +165,9 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
                 <b>{lecture ? "Lecture de votre CV…" : cv ? cv.name : "Choisir mon CV (PDF, 5 Mo maximum)"}</b>
                 <small>{cv && !lecture ? "Cliquez pour en choisir un autre" : "Votre CV reste privé : seul vous y avez accès."}</small>
               </label>
+              <button type="button" className="pc-sans-cv" onClick={() => { setSansCV(true); setErreur(""); setEtape(1); }} disabled={lecture}>
+                Pas de CV en PDF sous la main ? <b>Remplir mon profil à la main</b> — vous pourrez ajouter le CV plus tard.
+              </button>
             </section>
           )}
 

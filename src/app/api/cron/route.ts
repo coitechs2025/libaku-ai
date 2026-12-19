@@ -40,6 +40,15 @@ export async function GET(request: Request) {
     const { collecterTout } = await import("../../../../worker/collect.mjs");
     const { extraireLot } = await import("../../../../worker/extract.mjs");
     const { scorerTout } = await import("../../../../worker/score.mjs");
+    const { tourneeQuotidienne } = await import("../../../../worker/alertes.mjs");
+
+    // Alertes groupees du matin (un e-mail par inscrit) + bilan du gestionnaire.
+    try {
+      const forcer = new URL(request.url).searchParams.get("alertes") === "1";
+      bilan.alertes = await tourneeQuotidienne({ forcer, jusqua: debut + 30_000 });
+    } catch (e) {
+      bilan.alertes = `erreur : ${e instanceof Error ? e.message : String(e)}`;
+    }
 
     bilan.pages = await collecterTout({ jusqua: debut + 50_000 });
     bilan.opportunites = process.env.ANTHROPIC_API_KEY
