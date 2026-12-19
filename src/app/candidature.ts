@@ -5,7 +5,7 @@ import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
 import { appelerOutil, iaDisponible, MESSAGE_IA_PAUSE, modeleIA } from "@/lib/ia";
-import { SEUIL_CANDIDATURE, type Candidature } from "@/lib/candidature";
+import { SEUIL_CANDIDATURE, type Candidature, type OffreFinanciere, type OffreTechnique, type Pieces } from "@/lib/candidature";
 
 const CONSIGNE = `Tu es un recruteur senior et redacteur de candidatures pour les Nations unies, la Banque mondiale,
 les ONG internationales, les bailleurs et les universites. Tu prepares pour un expert un DOSSIER DE CANDIDATURE
@@ -33,7 +33,7 @@ METHODE
      lieux et dates du CV. contexte : une ligne (projet, bailleur, budget) seulement si le CV le dit, sinon vide.
    - autres_experiences : les postes moins pertinents, en une ligne chacun (rien n'est supprime du parcours).
    - formation, certifications, langues, outils : repris du CV, les plus utiles a l'offre en premier.
-4. Lettre de motivation (330 a 420 mots, 4 a 5 paragraphes separes par une ligne vide) :
+4. Lettre de motivation, UNIQUEMENT si "pieces_a_produire.lettre" est vrai (sinon laisse tous ses champs vides) (330 a 420 mots, 4 a 5 paragraphes separes par une ligne vide) :
    - accroche qui cite la mission precise et l'enjeu concret pour l'organisation (pas de formule de politesse creuse) ;
    - deux ou trois preuves chiffrees ou nommees tirees du CV, reliees aux livrables de l'offre ;
    - ce que l'expert apporte de specifique (connaissance du pays, des procedures du bailleur, du secteur) ;
@@ -86,8 +86,71 @@ const SCHEMA = {
   required: ["langue", "cv", "lettre", "adequation", "conseils"],
 };
 
+
+const CONSIGNE_OFFRES = `Tu es un consultant senior habitue aux appels a consultants individuels des Nations unies, de la
+Banque mondiale, de la BAD, des ONG et des administrations africaines. Tu rediges pour un expert son OFFRE TECHNIQUE
+et/ou son OFFRE FINANCIERE en reponse a des termes de reference precis. Niveau : celui d'une offre retenue, jamais generique.
+
+OFFRE TECHNIQUE (si demandee) — elle doit tenir en {PAGES} pages Word maximum (environ {MOTS} mots au total, tableau compris) :
+- titre : intitule de la mission tel que dans l'annonce.
+- sections, dans cet ordre (adapte les intitules a la langue) :
+  1. Comprehension du mandat et du contexte : reformule l'enjeu, les objectifs et les resultats attendus des TdR,
+     avec les points d'attention propres au pays et au commanditaire. Montre que l'expert a compris, sans recopier.
+  2. Approche et methodologie : la demarche concrete, etape par etape (cadrage, collecte, analyse, restitution...),
+     les outils et methodes, la facon d'impliquer les parties prenantes, adaptees a CETTE mission.
+  3. Experience pertinente de l'expert : 3 a 4 references tirees du CV qui prouvent la capacite a livrer ces resultats.
+  4. Livrables et assurance qualite : chaque livrable des TdR, son contenu et la facon d'en garantir la qualite
+     (validation, relecture, ateliers).
+  5. Risques et mesures d'attenuation (3 ou 4, realistes).
+  Paragraphes separes par une ligne vide ; une puce = une ligne commencant par "- ".
+- plan_travail : 5 a 10 lignes (activite, livrable, periode en semaines ou jours, calee sur la duree des TdR).
+Respecte STRICTEMENT la limite de mots : mieux vaut dense et precis que long.
+
+OFFRE FINANCIERE (si demandee) :
+- devise : celle de l'annonce, sinon USD.
+- lignes : honoraires (jours de travail par phase ou par livrable, coherents avec le plan de travail et la duree des TdR),
+  puis seulement les frais que la mission implique selon les TdR (voyages, per diem, transport local, communication,
+  impression, ateliers...). quantite = nombre d'unites estime ; commentaire = justification courte.
+- prix_unitaire : null pour les honoraires (l'expert saisit son propre taux journalier) et pour tout cout que tu ne
+  connais pas ; un nombre seulement si l'annonce fixe ce montant (ex. per diem impose, budget plafonne).
+- notes : modalites utiles tirees de l'annonce (offre tout compris, validite, paiement par livrable, taxes,
+  plafond budgetaire) ; si rien n'est indique, rappelle de verifier ces points.
+
+REGLES ABSOLUES : n'invente aucun fait sur l'expert (diplome, employeur, chiffre) ; s'appuie uniquement sur son CV.
+Langue des offres : celle de l'annonce d'origine (anglais si l'annonce est en anglais, sinon francais).
+Style sobre et precis ; pas de cliches ni de superlatifs.`;
+
+const SCHEMA_OFFRES = (choix: Pieces) => ({
+  type: "object",
+  properties: {
+    ...(choix.offre_technique ? { offre_technique: {
+      type: "object",
+      properties: {
+        titre: T,
+        sections: { type: "array", minItems: 4, maxItems: 6, items: { type: "object", properties: { titre: T, contenu: T }, required: ["titre", "contenu"] } },
+        plan_travail: { type: "array", maxItems: 12, items: { type: "object", properties: { activite: T, livrable: T, periode: T }, required: ["activite", "livrable", "periode"] } },
+      },
+      required: ["titre", "sections", "plan_travail"],
+    } } : {}),
+    ...(choix.offre_financiere ? { offre_financiere: {
+      type: "object",
+      properties: {
+        devise: T,
+        lignes: { type: "array", minItems: 1, maxItems: 15, items: { type: "object", properties: { rubrique: T, designation: T, unite: T, quantite: { type: "number" }, prix_unitaire: { type: ["number", "null"] }, commentaire: T }, required: ["rubrique", "designation", "unite", "quantite", "prix_unitaire", "commentaire"] } },
+        notes: LISTE,
+      },
+      required: ["devise", "lignes", "notes"],
+    } } : {}),
+  },
+  required: [...(choix.offre_technique ? ["offre_technique"] : []), ...(choix.offre_financiere ? ["offre_financiere"] : [])],
+});
+
 // Genere (ou regenere) le CV adapte et la lettre de motivation pour une offre a 50 et plus.
-export async function genererCandidature(matchId: string): Promise<{ erreur?: string }> {
+export async function genererCandidature(matchId: string, choixBrut: Pieces): Promise<{ erreur?: string }> {
+  const choix: Pieces = {
+    lettre: !!choixBrut?.lettre, offre_technique: !!choixBrut?.offre_technique, offre_financiere: !!choixBrut?.offre_financiere,
+    pages: Math.min(15, Math.max(1, Math.round(Number(choixBrut?.pages) || 5))),
+  };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { erreur: "Session expirée, reconnectez-vous." };
@@ -109,6 +172,11 @@ export async function genererCandidature(matchId: string): Promise<{ erreur?: st
   const admin = clientAdmin(url, cle, { auth: { persistSession: false } });
   const refus = await verifierQuota(admin, m.organization_id, "cv");
   if (refus) return { erreur: refus };
+  const avecOffres = choix.offre_technique || choix.offre_financiere;
+  if (avecOffres) {
+    const refusOffre = await verifierQuota(admin, m.organization_id, "offre");
+    if (refusOffre) return { erreur: refusOffre };
+  }
 
   const opp = m.opportunities as unknown as Record<string, unknown> & { raw_item_id: string | null };
   let texteAnnonce = "";
@@ -130,21 +198,50 @@ export async function genererCandidature(matchId: string): Promise<{ erreur?: st
       cv_original: org.cv_text.slice(0, 28000),
     },
     pourquoi_ce_score: m.explanation,
+    pieces_a_produire: choix,
   });
 
   const modele = modeleIA();
-  const r = await appelerOutil<Candidature>({
-    usage: "redaction",
-    systeme: CONSIGNE,
-    message,
-    outil: "enregistrer_candidature",
-    description: "Enregistre le CV adapté à l'offre, la lettre de motivation, le tableau d'adéquation et les conseils.",
-    schema: SCHEMA,
-    maxTokens: 12000,
-    delaiMs: 118_000,
-  });
+  const schemaCv = { ...SCHEMA, required: SCHEMA.required.filter((k) => k !== "lettre" || choix.lettre) };
+  const [r, ro] = await Promise.all([
+    appelerOutil<Candidature>({
+      usage: "redaction",
+      systeme: CONSIGNE,
+      message,
+      outil: "enregistrer_candidature",
+      description: "Enregistre le CV adapté à l'offre, la lettre de motivation si demandée, le tableau d'adéquation et les conseils.",
+      schema: schemaCv,
+      maxTokens: 10000,
+      delaiMs: 118_000,
+    }),
+    avecOffres
+      ? appelerOutil<{ offre_technique?: OffreTechnique; offre_financiere?: OffreFinanciere }>({
+          usage: "redaction",
+          systeme: CONSIGNE_OFFRES.replace("{PAGES}", String(choix.pages)).replace("{MOTS}", String(choix.pages * 430)),
+          message,
+          outil: "enregistrer_offres",
+          description: "Enregistre l'offre technique et/ou l'offre financière de l'expert.",
+          schema: SCHEMA_OFFRES(choix),
+          maxTokens: Math.min(12000, 2500 + choix.pages * 900),
+          delaiMs: 118_000,
+        })
+      : Promise.resolve(null),
+  ]);
   if ("erreur" in r) return { erreur: r.erreur };
+  if (ro && "erreur" in ro) return { erreur: `Offres : ${ro.erreur}` };
   const c = r.donnees;
+  c.pieces = choix;
+  if (!choix.lettre) c.lettre = { lieu_date: "", destinataire: "", objet: "", reference: "", corps: "", formule: "", signature: "" };
+  c.offre_technique = ro && "donnees" in ro ? ro.donnees.offre_technique ?? null : null;
+  c.offre_financiere = ro && "donnees" in ro ? ro.donnees.offre_financiere ?? null : null;
+  if (c.offre_technique) {
+    if (!Array.isArray(c.offre_technique.sections)) c.offre_technique.sections = [];
+    if (!Array.isArray(c.offre_technique.plan_travail)) c.offre_technique.plan_travail = [];
+  }
+  if (c.offre_financiere) {
+    if (!Array.isArray(c.offre_financiere.lignes)) c.offre_financiere.lignes = [];
+    if (!Array.isArray(c.offre_financiere.notes)) c.offre_financiere.notes = [];
+  }
   const cv = c.cv as Record<string, unknown>;
   for (const k of ["coordonnees", "atouts", "competences", "experiences", "autres_experiences", "formation", "certifications", "langues", "outils"]) if (!Array.isArray(cv[k])) cv[k] = [];
   for (const k of ["adequation", "conseils"] as const) if (!Array.isArray(c[k])) (c as Record<string, unknown>)[k] = [];
@@ -155,6 +252,7 @@ export async function genererCandidature(matchId: string): Promise<{ erreur?: st
   if (error) return { erreur: error.message };
 
   await enregistrerUsage(admin, m.organization_id, "cv", user.id);
+  if (avecOffres) await enregistrerUsage(admin, m.organization_id, "offre", user.id);
   revalidatePath(`/opportunite/${matchId}/candidature`);
   return {};
 }

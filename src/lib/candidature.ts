@@ -3,7 +3,47 @@
 
 export const SEUIL_CANDIDATURE = 50;
 
+// Pieces que l'offre demande : CV seul, CV + lettre, ou CV + offre technique (+ offre financiere).
+export type Pieces = { lettre: boolean; offre_technique: boolean; offre_financiere: boolean; pages: number };
+
+const sansAcc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const NOMBRES: Record<string, number> = { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, two: 2, three: 3, four: 4, five: 5, ten: 10 };
+
+// Lecture de l'annonce : quelles pieces sont exigees, et la limite de pages de l'offre technique.
+export function detecterPieces(texte: string): Pieces & { indices: string[] } {
+  const t = sansAcc(texte);
+  const indices: string[] = [];
+  const cherche = (re: RegExp, libelle: string) => { const m = t.match(re); if (m) indices.push(`${libelle} : « …${m[0]}… »`); return !!m; };
+  const offre_technique = cherche(/(offre|proposition|proposal|soumission) techni(que|cal)|technical (offer|proposal)|note (methodologique|technique)|methodolog(ie|y) (proposee|proposed|de travail)|approche methodologique/, "Offre technique");
+  const offre_financiere = cherche(/(offre|proposition|proposal|soumission) financ(iere|ial)|financial (offer|proposal)|offre de prix|proposition de prix|price (offer|proposal)|budget detaille|honoraires? (propose|demande)|all[- ]inclusive (daily|lump)|lump[- ]sum/, "Offre financière");
+  const lettre = cherche(/lettre de (motivation|candidature|manifestation|soumission|presentation)|cover(ing)? letter|motivation letter|letter of (interest|motivation|intent)|lettre d.interet/, "Lettre");
+  let pages = 5;
+  const N = "(\\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix|two|three|four|five|ten)";
+  const p1 = t.match(new RegExp(`${N}\\s*(\\(\\d+\\)\\s*)?pages?\\s*(au\\s*)?(maximum|max|maxi)`));
+  const p2 = t.match(new RegExp(`(maximum|max\\.?|ne (?:pas|doit pas) depasser|not exceed(?:ing)?|no more than)\\s*(?:de\\s*)?${N}\\s*(?:\\(\\d+\\)\\s*)?pages?`));
+  const brut = p1?.[1] ?? p2?.[2];
+  if (brut) {
+    const n = Number(brut) || NOMBRES[brut] || 5;
+    if (n >= 1 && n <= 30) { pages = n; indices.push(`Limite : ${n} pages`); }
+  }
+  return { lettre, offre_technique, offre_financiere, pages, indices };
+}
+
+export type OffreTechnique = {
+  titre: string;
+  sections: { titre: string; contenu: string }[];
+  plan_travail: { activite: string; livrable: string; periode: string }[];
+};
+export type OffreFinanciere = {
+  devise: string;
+  lignes: { rubrique: string; designation: string; unite: string; quantite: number; prix_unitaire: number | null; commentaire: string }[];
+  notes: string[];
+};
+
 export type Candidature = {
+  pieces?: Pieces;
+  offre_technique?: OffreTechnique | null;
+  offre_financiere?: OffreFinanciere | null;
   langue: "fr" | "en";
   cv: {
     nom: string;
@@ -41,7 +81,13 @@ const esc = (t: string) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&a
 export const paragraphes = (t: string) => String(t ?? "").split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean);
 
 // Document Word (HTML lu par Word, LibreOffice et Google Docs) : entierement modifiable par l'expert.
-export function documentWord(c: Candidature, doc: "cv" | "lettre"): string {
+export const montantFr = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export function totalLigne(l: OffreFinanciere["lignes"][number], prix?: number | null) {
+  const pu = prix ?? l.prix_unitaire;
+  return pu == null ? null : pu * (Number(l.quantite) || 0);
+}
+
+export function documentWord(c: Candidature, doc: "cv" | "lettre" | "technique" | "financiere", prix: (number | null)[] = []): string {
   const L = LIBELLES[c.langue === "en" ? "en" : "fr"];
   const s = c.cv;
   const titre = (t: string) => `<h2 style="font-family:Calibri,Arial;font-size:12pt;color:#0b2a5b;text-transform:uppercase;letter-spacing:1pt;border-bottom:1.5pt solid #f7891f;padding-bottom:2pt;margin:14pt 0 6pt">${esc(t)}</h2>`;
@@ -64,6 +110,27 @@ ${e.contexte ? `<p style="margin:1pt 0 2pt;font-style:italic;color:#444">${esc(e
     if (s.certifications.length) corps += titre(L.certifications) + `<ul style="margin:0">${s.certifications.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     if (s.langues.length) corps += titre(L.langues) + `<p style="margin:0">${s.langues.map((l) => `<b>${esc(l.langue)}</b> : ${esc(l.niveau)}`).join(" &nbsp;·&nbsp; ")}</p>`;
     if (s.outils.length) corps += titre(L.outils) + `<p style="margin:0">${s.outils.map(esc).join(" · ")}</p>`;
+  } else if (doc === "technique" && c.offre_technique) {
+    const t = c.offre_technique;
+    corps += `<p style="font-family:Calibri,Arial;font-size:9.5pt;color:#555;margin:0">${esc(s.nom)}</p>
+<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 2pt">${c.langue === "en" ? "Technical proposal" : "Offre technique"}</p>
+<p style="font-family:Calibri,Arial;font-size:12pt;color:#c2620a;margin:0 0 8pt">${esc(t.titre)}</p>`;
+    t.sections.forEach((x, i) => { corps += titre(`${i + 1}. ${x.titre}`) + paragraphes(x.contenu).map((p) => /^[-•]\s/.test(p) ? `<p style="margin:0 0 2pt 12pt">• ${esc(p.replace(/^[-•]\s*/, ""))}</p>` : `<p style="margin:0 0 5pt;text-align:justify">${esc(p)}</p>`).join(""); });
+    if (t.plan_travail.length) corps += titre(c.langue === "en" ? "Work plan" : "Plan de travail et calendrier") + `<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${["Activité", "Livrable", "Période"].map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${t.plan_travail.map((r) => `<tr><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.activite)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.livrable)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.periode)}</td></tr>`).join("")}</table>`;
+  } else if (doc === "financiere" && c.offre_financiere) {
+    const f = c.offre_financiere;
+    let total = 0, complet = true;
+    const lignes = f.lignes.map((l, i) => {
+      const pu = prix[i] ?? l.prix_unitaire; const tl = totalLigne(l, pu);
+      if (tl == null) complet = false; else total += tl;
+      return `<tr><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.rubrique)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.designation)}${l.commentaire ? `<br><span style="color:#666;font-size:8.5pt">${esc(l.commentaire)}</span>` : ""}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.unite)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${montantFr(Number(l.quantite) || 0)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${pu == null ? "[À COMPLÉTER]" : montantFr(pu)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${tl == null ? "[À COMPLÉTER]" : montantFr(tl)}</td></tr>`;
+    }).join("");
+    corps += `<p style="font-family:Calibri,Arial;font-size:9.5pt;color:#555;margin:0">${esc(s.nom)}</p>
+<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 10pt">${c.langue === "en" ? "Financial proposal" : "Offre financière"} (${esc(f.devise)})</p>
+<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${["Rubrique", "Désignation", "Unité", "Qté", "Prix unitaire", "Total"].map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${lignes}
+<tr><td colspan="5" style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${c.langue === "en" ? "TOTAL (all inclusive)" : "TOTAL (tout compris)"}</b></td><td style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${complet ? `${montantFr(total)} ${esc(f.devise)}` : "[À COMPLÉTER]"}</b></td></tr></table>
+${f.notes.length ? `<ul style="margin:10pt 0 0;font-size:9.5pt">${f.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+<p style="margin:28pt 0 0">${c.langue === "en" ? "Date and signature" : "Fait à ……………, le ……………"}<br><br><b>${esc(s.nom)}</b></p>`;
   } else {
     const l = c.lettre;
     corps += `<p style="margin:0"><b>${esc(s.nom)}</b><br>${s.coordonnees.map(esc).join("<br>")}</p>

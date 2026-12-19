@@ -214,9 +214,9 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
               <span className="cand-badge">Nouveau · offert pendant le pilote</span>
               <h3>{dossier ? "Votre dossier de candidature est prêt" : "Postulez avec un CV taillé pour cette offre"}</h3>
               <p>{dossier
-                ? "CV adapté, lettre de motivation et tableau d'adéquation : relisez, téléchargez en Word ou en PDF, et envoyez."
-                : "Libaku réécrit votre CV autour des exigences de cette annonce et rédige votre lettre de motivation, sans rien inventer."}</p>
-              <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-ambre">{dossier ? "Ouvrir mon CV et ma lettre" : "Préparer mon CV et ma lettre"}</Link>
+                ? "Les pièces demandées par l'annonce sont prêtes : relisez, téléchargez en Word ou en PDF, et envoyez."
+                : "Libaku repère les pièces exigées (CV seul, CV et lettre, ou offre technique et financière) et les prépare à partir de votre vrai parcours."}</p>
+              <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-ambre">{dossier ? "Ouvrir mon dossier" : "Préparer mon dossier de candidature"}</Link>
               {!f.organizations?.cv_updated_at && <small>Ajoutez d'abord votre CV dans <Link href="/profil">Mon profil</Link>.</small>}
             </div>
           )}
@@ -224,7 +224,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
           <div className="carte" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
             <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn btn-ambre">Voir l'annonce officielle <IcoExterne /></a>
             {individu
-              ? <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-foret"><IcoPlume />Mon CV et ma lettre</Link>
+              ? <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-foret"><IcoPlume />Mon dossier de candidature</Link>
               : <Link href={`/opportunite/${f.id}/redaction`} className="btn btn-foret"><IcoPlume />Préparer ma réponse</Link>}
             {o.deadline && (
               <a href={`/opportunite/${f.id}/calendrier`} className="btn btn-blanc"><IcoCalendrier />Ajouter à mon calendrier</a>
