@@ -856,3 +856,7 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
 .pays-puce { border: 1px solid var(--bord); background: #fff; color: var(--encre); border-radius: 99px; padding: 6px 12px; font-size: 13.5px; }
 .pays-puce.actif { background: var(--foret); border-color: var(--foret); color: #fff; }
 .pays-recherche { padding: 10px 12px; border: 1px solid var(--bord); border-radius: 10px; font-size: 15px; }
+.cv-depot.cv-depot-option { margin-top: 8px; padding: 14px 16px; border-style: dashed; opacity: .95; }
+.cv-rappel { margin: 14px 0 0; padding: 16px 18px; border-radius: 14px; border: 2px solid var(--ambre); background: #fff8f0; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.cv-rappel div { display: flex; flex-direction: column; gap: 4px; max-width: 620px; font-size: 15px; }
+.cv-rappel span { font-size: 13.5px; color: var(--texte-2); }

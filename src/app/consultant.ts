@@ -93,7 +93,8 @@ export async function finaliserConsultant(orgId: string, chemin: string | null):
 
   try {
     const { scorerOrganisation } = await import("../../worker/score.mjs");
-    await scorerOrganisation(orgId);
+    // Budget court : l'inscrit attend ; la verification du reste se fera a la collecte suivante.
+    await scorerOrganisation(orgId, { jusqua: Date.now() + 35_000, maxAppels: 3 });
   } catch (e) {
     console.error("Premiere collecte consultant impossible :", (e as Error).message);
   }

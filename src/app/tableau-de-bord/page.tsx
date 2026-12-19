@@ -66,6 +66,8 @@ export default async function TableauDeBord({
     .limit(400);
 
   const acces = await accesOrganisation(supabase, membre.organization_id);
+  const { data: orgCv } = await supabase.from("organizations").select("cv_updated_at").eq("id", membre.organization_id).maybeSingle();
+  const cvPresent = !!orgCv?.cv_updated_at;
   // Seules les offres verifiees par le recruteur IA (metier ou activite confirmes) sont affichees.
   const brutes = ((data ?? []) as unknown as (Correspondance & { score_details: { empreinte?: string; metier?: { cle?: string; retenu?: boolean } } | null })[]).filter((m) => m.opportunities);
   const verifiee = (m: (typeof brutes)[number]) => !!m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte;
@@ -163,6 +165,13 @@ export default async function TableauDeBord({
       </nav>
 
       {error && <p className="erreur">{error.message}</p>}
+      {acces.consultant && !cvPresent && !sauvegardes && (
+        <div className="cv-rappel">
+          <div><b>Ajoutez votre CV : vos offres seront bien plus précises.</b>
+            <span>Libaku compare chaque annonce à votre vrai parcours, et peut ensuite vous préparer un CV adapté et une lettre pour chaque offre.</span></div>
+          <Link href="/profil#cv" className="btn btn-ambre">Ajouter mon CV</Link>
+        </div>
+      )}
       {enVerification > 0 && !sauvegardes && (
         <p className="verif-encours">
           <b>{enVerification} offre{enVerification > 1 ? "s" : ""} en cours de vérification.</b> Libaku compare chaque annonce à votre

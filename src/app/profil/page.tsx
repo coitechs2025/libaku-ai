@@ -213,7 +213,7 @@ export default async function Profil({
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             {lienCV && <a href={lienCV} target="_blank" rel="noopener noreferrer" className="btn btn-blanc">Voir mon CV</a>}
-            {estAdmin && <RemplacerCV orgId={membre.organization_id} />}
+            {estAdmin && <RemplacerCV orgId={membre.organization_id} present={!!org?.cv_updated_at} />}
           </div>
         </section>
       )}

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { mettreAJourCV } from "@/app/consultant";
 
 // Remplacement du CV depuis le profil : le texte est relu et les opportunites recalculees.
-export function RemplacerCV({ orgId }: { orgId: string }) {
+export function RemplacerCV({ orgId, present = true }: { orgId: string; present?: boolean }) {
   const router = useRouter();
   const [etat, setEtat] = useState("");
   return (
@@ -23,7 +23,7 @@ export function RemplacerCV({ orgId }: { orgId: string }) {
         setEtat(r.erreur ?? "CV mis à jour.");
         router.refresh();
       }} />
-      {etat || "Remplacer mon CV (PDF)"}
+      {etat || (present ? "Remplacer mon CV (PDF)" : "Ajouter mon CV (PDF)")}
     </label>
   );
 }
