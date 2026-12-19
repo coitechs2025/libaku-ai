@@ -116,11 +116,34 @@ const INDIVIDUS = {
   etudiant: ["etudiant", "student", "doctorant", "master", "licence", "jeune", "youth", "graduate", "phd", "individu", "candidat"],
 };
 
+// Offre d'emploi salarie (poste a pourvoir) : Libaku propose des missions, pas des emplois.
+const TYPE_EMPLOI = /(emploi|vacance|job|staff|poste)/;
+const TITRE_POSTE = /^(offre )?(assistant|assistante|responsable|charge|chargee|officer|manager|coordinat\w*|directeur|directrice|secretaire|comptable|chauffeur|agent|technicien|stagiaire|intern|programme officer|program officer)\b/;
+const MOT_MISSION = /(consult|expert|mission|etude|evaluation|audit|termes de reference|tdr|prestation|recrutement d'un consultant|cabinet|firme)/;
+export function estEmploi(o) {
+  const type = normaliser(o.opp_type ?? "");
+  const titre = normaliser(o.title_fr ?? o.title ?? "");
+  if (TYPE_EMPLOI.test(type) && !/poste de consultance/.test(type)) return true;
+  if (/(job|poste de|programme officer|program officer|vacance de poste)/.test(titre) && !/recrutement d.un consultant/.test(titre)) return true;
+  return TITRE_POSTE.test(titre) && !MOT_MISSION.test(titre);
+}
+
+// Annonce reservee a une societe ou a une nationalite precise : pas pour un particulier.
+function horsParticulier(org, o) {
+  const t = normaliser(`${o.title_fr ?? o.title ?? ""} ${o.opp_type ?? ""}`);
+  if (/(cabinet|firme|bureau d.etudes|societe de conseil|consortium)/.test(t) && !/consultant individuel/.test(t)) return true;
+  if (/(ressortissants?|nationaux|nationals?) .{0,30}(uniquement|seulement|only)/.test(t)) return true;
+  if (/(premier cycle|undergraduate|licence|stage|internship|stagiaire)/.test(t) && org.profil_individuel !== "etudiant") return true;
+  return false;
+}
+
 // Public vise selon le profil : chaque profil individuel choisit ce qu'il recoit (missions, recherche, bourses).
 export function estVisee(org, o) {
   const fam = o.family ?? "marche";
   const aud = o.audience ?? "organisation";
+  if (estEmploi(o)) return false;
   if (org.org_type === "consultant") {
+    if (horsParticulier(org, o)) return false;
     const interets = (org.interets ?? []).length ? org.interets : ["missions"];
     if (fam === "bourse") return interets.includes("bourses");
     if (fam === "recherche") return interets.includes("recherche");
