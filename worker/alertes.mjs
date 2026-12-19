@@ -27,7 +27,7 @@ function gabarit(titre, corps) {
 export async function envoyerAlertes({ jusqua = Infinity } = {}) {
   if (!mailDisponible()) return { envoyes: 0, raison: "SMTP_PASSWORD absent" };
   const maintenant = new Date().toISOString();
-  const { data: orgs } = await db.from("organizations").select("id, name, alert_email, onboarding_completed_at");
+  const { data: orgs } = await db.from("organizations").select("id, name, org_type, alert_email, onboarding_completed_at");
   const { data: membres } = await db.from("members").select("organization_id, user_id, role");
   let envoyes = 0, erreurs = 0, signalees = 0;
   for (const org of orgs ?? []) {
@@ -52,11 +52,11 @@ export async function envoyerAlertes({ jusqua = Infinity } = {}) {
 <span style="display:inline-block;background:#e2ecfc;color:#2a5bc8;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:10px">${FAM[o.family] ?? ""}</span>
 <span style="float:right;background:${m.score >= 75 ? "#1f9d6b" : "#f7891f"};color:#fff;font-weight:bold;font-size:14px;padding:4px 10px;border-radius:12px">${m.score}</span>
 <div style="font-size:16px;font-weight:bold;margin:6px 0 4px"><a href="${SITE}/opportunite/${m.id}" style="color:#0b1f4a;text-decoration:none">${esc(o.title_fr || o.title)}</a></div>
-<div style="font-size:13px;color:#5b6b8c">${esc(o.issuer || "")}${o.issuer ? " · " : ""}Date limite : ${dateFr(o.deadline)}</div></td></tr>`;
+<div style="font-size:13px;color:#5b6b8c">${esc(o.issuer || "")}${o.issuer ? " · " : ""}Date limite : ${dateFr(o.deadline)}</div>${org.org_type === "consultant" ? `<div style="margin-top:6px"><a href="${SITE}/opportunite/${m.id}/candidature" style="font-size:13px;font-weight:bold;color:#c2620a;text-decoration:none">✍️ Préparer mon CV adapté et ma lettre de motivation →</a></div>` : ""}</td></tr>`;
     }).join("");
     const reste = n > MAX_LIGNES ? `<p style="font-size:14px;margin:16px 0 0">… et <b>${n - MAX_LIGNES} autre${n - MAX_LIGNES > 1 ? "s" : ""}</b> dans votre tableau de bord.</p>` : "";
     const corps = `<p style="font-size:15px;line-height:1.5;margin:0 0 8px">Bonjour ${esc(org.name)},<br>Libaku a trouvé <b>${n} nouvelle${n > 1 ? "s" : ""} opportunité${n > 1 ? "s" : ""}</b> qui correspond${n > 1 ? "ent" : ""} à votre profil :</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lignes}</table>${reste}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lignes}</table>${reste}${org.org_type === "consultant" ? `<p style="font-size:14px;line-height:1.5;margin:16px 0 0;padding:12px 14px;background:#fff6ec;border-left:3px solid #f7891f;border-radius:6px"><b>Nouveau :</b> pour chacune de ces offres, Libaku réécrit votre CV autour des exigences de l'annonce et rédige votre lettre de motivation, à partir de votre vrai parcours. Téléchargeables en Word ou en PDF.</p>` : ""}
 <p style="margin:24px 0 0"><a href="${SITE}/tableau-de-bord" style="background:#f7891f;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:24px;display:inline-block">Voir toutes mes opportunités</a></p>`;
     try {
       await envoyerMail({

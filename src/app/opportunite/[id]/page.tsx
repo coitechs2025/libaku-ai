@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SEUIL_CANDIDATURE } from "@/lib/candidature";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { matchVerrouille } from "@/lib/acces";
@@ -20,7 +21,7 @@ type Fiche = {
   status: string;
   missing_documents: string[];
   score_details: { methode?: string; pertinence: number; experience?: number; eligibilite: number; faisabilite: number } | null;
-  organizations: { name: string } | null;
+  organizations: { name: string; org_type?: string | null; cv_updated_at?: string | null } | null;
   opportunities: {
     id: string;
     title: string;
@@ -66,7 +67,7 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
   const { data } = await supabase
     .from("matches")
     .select(
-      "id, score, explanation, is_favorite, feedback, status, missing_documents, score_details, organizations(name), opportunities(id, title, title_fr, attachments_read, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, is_dilutive, required_documents, eligible_org_types, summary_fr, url)"
+      "id, score, explanation, is_favorite, feedback, status, missing_documents, score_details, organizations(name, org_type, cv_updated_at), opportunities(id, title, title_fr, attachments_read, issuer, family, opp_type, countries, deadline, amount_min, amount_max, currency, cofinancing_pct, duration_months, is_consortium, is_dilutive, required_documents, eligible_org_types, summary_fr, url)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -96,6 +97,11 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
         ["Éligibilité", d.eligibilite, 35],
         ["Faisabilité (montant, délai)", d.faisabilite, 20],
       ];
+
+  const individu = f.organizations?.org_type === "consultant";
+  const { data: dossier } = individu
+    ? await supabase.from("match_candidatures").select("created_at").eq("match_id", f.id).maybeSingle()
+    : { data: null };
 
   const champ = (libelle: string, valeur: string | null) => (
     <div><span>{libelle}</span><strong>{valeur ?? "Non précisé"}</strong></div>
@@ -203,9 +209,23 @@ export default async function FicheOpportunite({ params }: { params: Promise<{ i
             <Link href="/methode-score" style={{ display: "inline-block", marginTop: 12, fontSize: 13, color: "var(--ambre)" }}>Comment ce score est calculé</Link>
           </div>
 
+          {individu && f.score >= SEUIL_CANDIDATURE && (
+            <div className="carte cand-carte">
+              <span className="cand-badge">Nouveau · offert pendant le pilote</span>
+              <h3>{dossier ? "Votre dossier de candidature est prêt" : "Postulez avec un CV taillé pour cette offre"}</h3>
+              <p>{dossier
+                ? "CV adapté, lettre de motivation et tableau d'adéquation : relisez, téléchargez en Word ou en PDF, et envoyez."
+                : "Libaku réécrit votre CV autour des exigences de cette annonce et rédige votre lettre de motivation, sans rien inventer."}</p>
+              <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-ambre">{dossier ? "Ouvrir mon CV et ma lettre" : "Préparer mon CV et ma lettre"}</Link>
+              {!f.organizations?.cv_updated_at && <small>Ajoutez d'abord votre CV dans <Link href="/profil">Mon profil</Link>.</small>}
+            </div>
+          )}
+
           <div className="carte" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
             <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn btn-ambre">Voir l'annonce officielle <IcoExterne /></a>
-            <Link href={`/opportunite/${f.id}/redaction`} className="btn btn-foret"><IcoPlume />Préparer ma réponse</Link>
+            {individu
+              ? <Link href={`/opportunite/${f.id}/candidature`} className="btn btn-foret"><IcoPlume />Mon CV et ma lettre</Link>
+              : <Link href={`/opportunite/${f.id}/redaction`} className="btn btn-foret"><IcoPlume />Préparer ma réponse</Link>}
             {o.deadline && (
               <a href={`/opportunite/${f.id}/calendrier`} className="btn btn-blanc"><IcoCalendrier />Ajouter à mon calendrier</a>
             )}

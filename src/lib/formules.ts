@@ -31,9 +31,9 @@ export const FORMULES: Formule[] = [
   },
   {
     code: "consultant_cv", nom: "CV adapté", public: "consultant", niveau: 2, prixMensuelUsd: 5,
-    accroche: "Un CV réécrit pour chaque offre ou bourse, prêt à corriger.",
+    accroche: "Un CV réécrit et une lettre de motivation pour chaque offre.",
     quotas: Q(15, 0, 5, 0),
-    inclus: [{ texte: "Tout le niveau Veille" }, { texte: "5 CV adaptés à une offre par mois (Word ou PDF modifiables)", bientot: true }, { texte: "15 analyses d'éligibilité par mois" }],
+    inclus: [{ texte: "Tout le niveau Veille" }, { texte: "5 dossiers par mois : CV adapté à l'offre et lettre de motivation (Word ou PDF)" }, { texte: "15 analyses d'éligibilité par mois" }],
   },
   {
     code: "consultant_offre", nom: "Offre complète", public: "consultant", niveau: 3, prixMensuelUsd: 7,
