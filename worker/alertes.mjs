@@ -99,7 +99,7 @@ export async function relancerInacheves({ jusqua = Infinity } = {}) {
     const p = u.user_metadata?.profil_type;
     const etape = p === "organisation"
       ? "présentez votre organisation (secteurs, pays, références) : cela prend environ 5 minutes."
-      : "déposez votre CV, ou remplissez votre profil à la main si vous n'avez pas de PDF sous la main : cela prend 2 minutes.";
+      : "indiquez votre métier, ce que vous cherchez et vos pays : cela prend une minute, et le CV est désormais facultatif.";
     const pour = p === "organisation" ? "les appels d'offres, subventions et appels à projets" : p === "academique" ? "les bourses, appels de recherche et fellowships" : "les missions de consultance";
     const lien = `${SITE}/demarrage${p ? `?profil=${p}` : ""}`;
     const corps = `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${nom}<br>Votre compte Libaku AI est créé, mais votre profil n'est pas encore terminé. Sans profil, Libaku ne peut pas encore vous envoyer ${pour} qui vous correspondent.</p>
