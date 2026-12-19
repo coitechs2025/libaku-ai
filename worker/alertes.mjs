@@ -91,7 +91,7 @@ export async function relancerInacheves({ jusqua = Infinity } = {}) {
     const suivi = u.app_metadata?.relances ?? { n: 0, date: null };
     if (suivi.n >= MAX_RELANCES) { terminees++; continue; }
     if (suivi.date === aujourdhui) continue;
-    if (Date.now() - new Date(u.created_at).getTime() < 12 * 3_600_000) continue; // laisser le temps de finir seul
+    if (Date.now() - new Date(u.created_at).getTime() < 4 * 3_600_000) continue; // laisser le temps de finir seul (4 h)
     const nom = u.user_metadata?.full_name ? `Bonjour ${esc(String(u.user_metadata.full_name).split(" ")[0])},` : "Bonjour,";
     const p = u.user_metadata?.profil_type;
     const etape = p === "organisation"
