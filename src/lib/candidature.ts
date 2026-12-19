@@ -44,7 +44,7 @@ export type Candidature = {
   pieces?: Pieces;
   offre_technique?: OffreTechnique | null;
   offre_financiere?: OffreFinanciere | null;
-  langue: "fr" | "en";
+  langue: LangueDoc;
   cv: {
     nom: string;
     titre_cible: string;
@@ -72,9 +72,23 @@ export type Candidature = {
   conseils: string[];
 };
 
+export type LangueDoc = "fr" | "en" | "pt" | "es";
+export const LANGUES_DOCUMENTS: [string, string][] = [["auto", "Langue de l'annonce (recommandé)"], ["fr", "Français"], ["en", "English"], ["pt", "Português"], ["es", "Español"]];
+export const NOM_LANGUE: Record<LangueDoc, string> = { fr: "francais", en: "anglais", pt: "portugais", es: "espagnol" };
+export const langueDe = (c: { langue?: string } | null | undefined): LangueDoc => {
+  const l = c?.langue;
+  return l === "en" || l === "pt" || l === "es" ? l : "fr";
+};
+
 export const LIBELLES = {
-  fr: { profil: "Profil", atouts: "Atouts clés pour cette mission", competences: "Compétences", experiences: "Expérience professionnelle pertinente", autres: "Autres expériences", formation: "Formation", certifications: "Certifications et formations complémentaires", langues: "Langues", outils: "Outils et logiciels" },
-  en: { profil: "Profile", atouts: "Key strengths for this assignment", competences: "Core skills", experiences: "Relevant professional experience", autres: "Other experience", formation: "Education", certifications: "Certifications and training", langues: "Languages", outils: "Tools and software" },
+  fr: { profil: "Profil", atouts: "Atouts clés pour cette mission", competences: "Compétences", experiences: "Expérience professionnelle pertinente", autres: "Autres expériences", formation: "Formation", certifications: "Certifications et formations complémentaires", langues: "Langues", outils: "Outils et logiciels",
+    objet: "Objet", reference: "Référence", technique: "Offre technique", financiere: "Offre financière", plan: "Plan de travail et calendrier", cols: ["Activité", "Livrable", "Période"], colsFin: ["Rubrique", "Désignation", "Unité", "Qté", "Prix unitaire", "Total"], total: "TOTAL (tout compris)", signature: "Fait à ……………, le ……………" },
+  en: { profil: "Profile", atouts: "Key strengths for this assignment", competences: "Core skills", experiences: "Relevant professional experience", autres: "Other experience", formation: "Education", certifications: "Certifications and training", langues: "Languages", outils: "Tools and software",
+    objet: "Subject", reference: "Reference", technique: "Technical proposal", financiere: "Financial proposal", plan: "Work plan and schedule", cols: ["Activity", "Deliverable", "Timing"], colsFin: ["Item", "Description", "Unit", "Qty", "Unit price", "Total"], total: "TOTAL (all inclusive)", signature: "Place and date: ……………" },
+  pt: { profil: "Perfil", atouts: "Pontos fortes para esta missão", competences: "Competências", experiences: "Experiência profissional relevante", autres: "Outras experiências", formation: "Formação académica", certifications: "Certificações e formações complementares", langues: "Línguas", outils: "Ferramentas e software",
+    objet: "Assunto", reference: "Referência", technique: "Proposta técnica", financiere: "Proposta financeira", plan: "Plano de trabalho e calendário", cols: ["Atividade", "Produto", "Período"], colsFin: ["Rubrica", "Designação", "Unidade", "Qtd", "Preço unitário", "Total"], total: "TOTAL (tudo incluído)", signature: "Local e data: ……………" },
+  es: { profil: "Perfil", atouts: "Fortalezas clave para esta misión", competences: "Competencias", experiences: "Experiencia profesional relevante", autres: "Otras experiencias", formation: "Formación", certifications: "Certificaciones y formación complementaria", langues: "Idiomas", outils: "Herramientas y software",
+    objet: "Asunto", reference: "Referencia", technique: "Propuesta técnica", financiere: "Propuesta financiera", plan: "Plan de trabajo y calendario", cols: ["Actividad", "Producto", "Periodo"], colsFin: ["Rubro", "Descripción", "Unidad", "Cant.", "Precio unitario", "Total"], total: "TOTAL (todo incluido)", signature: "Lugar y fecha: ……………" },
 } as const;
 
 const esc = (t: string) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -88,7 +102,7 @@ export function totalLigne(l: OffreFinanciere["lignes"][number], prix?: number |
 }
 
 export function documentWord(c: Candidature, doc: "cv" | "lettre" | "technique" | "financiere", prix: (number | null)[] = []): string {
-  const L = LIBELLES[c.langue === "en" ? "en" : "fr"];
+  const L = LIBELLES[langueDe(c)];
   const s = c.cv;
   const titre = (t: string) => `<h2 style="font-family:Calibri,Arial;font-size:12pt;color:#0b2a5b;text-transform:uppercase;letter-spacing:1pt;border-bottom:1.5pt solid #f7891f;padding-bottom:2pt;margin:14pt 0 6pt">${esc(t)}</h2>`;
   let corps = "";
@@ -113,10 +127,10 @@ ${e.contexte ? `<p style="margin:1pt 0 2pt;font-style:italic;color:#444">${esc(e
   } else if (doc === "technique" && c.offre_technique) {
     const t = c.offre_technique;
     corps += `<p style="font-family:Calibri,Arial;font-size:9.5pt;color:#555;margin:0">${esc(s.nom)}</p>
-<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 2pt">${c.langue === "en" ? "Technical proposal" : "Offre technique"}</p>
+<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 2pt">${L.technique}</p>
 <p style="font-family:Calibri,Arial;font-size:12pt;color:#c2620a;margin:0 0 8pt">${esc(t.titre)}</p>`;
     t.sections.forEach((x, i) => { corps += titre(`${i + 1}. ${x.titre}`) + paragraphes(x.contenu).map((p) => /^[-•]\s/.test(p) ? `<p style="margin:0 0 2pt 12pt">• ${esc(p.replace(/^[-•]\s*/, ""))}</p>` : `<p style="margin:0 0 5pt;text-align:justify">${esc(p)}</p>`).join(""); });
-    if (t.plan_travail.length) corps += titre(c.langue === "en" ? "Work plan" : "Plan de travail et calendrier") + `<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${["Activité", "Livrable", "Période"].map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${t.plan_travail.map((r) => `<tr><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.activite)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.livrable)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.periode)}</td></tr>`).join("")}</table>`;
+    if (t.plan_travail.length) corps += titre(L.plan) + `<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${L.cols.map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${t.plan_travail.map((r) => `<tr><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.activite)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.livrable)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(r.periode)}</td></tr>`).join("")}</table>`;
   } else if (doc === "financiere" && c.offre_financiere) {
     const f = c.offre_financiere;
     let total = 0, complet = true;
@@ -126,17 +140,17 @@ ${e.contexte ? `<p style="margin:1pt 0 2pt;font-style:italic;color:#444">${esc(e
       return `<tr><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.rubrique)}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.designation)}${l.commentaire ? `<br><span style="color:#666;font-size:8.5pt">${esc(l.commentaire)}</span>` : ""}</td><td style="border:0.5pt solid #ccc;padding:4pt">${esc(l.unite)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${montantFr(Number(l.quantite) || 0)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${pu == null ? "[À COMPLÉTER]" : montantFr(pu)}</td><td style="border:0.5pt solid #ccc;padding:4pt;text-align:right">${tl == null ? "[À COMPLÉTER]" : montantFr(tl)}</td></tr>`;
     }).join("");
     corps += `<p style="font-family:Calibri,Arial;font-size:9.5pt;color:#555;margin:0">${esc(s.nom)}</p>
-<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 10pt">${c.langue === "en" ? "Financial proposal" : "Offre financière"} (${esc(f.devise)})</p>
-<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${["Rubrique", "Désignation", "Unité", "Qté", "Prix unitaire", "Total"].map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${lignes}
-<tr><td colspan="5" style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${c.langue === "en" ? "TOTAL (all inclusive)" : "TOTAL (tout compris)"}</b></td><td style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${complet ? `${montantFr(total)} ${esc(f.devise)}` : "[À COMPLÉTER]"}</b></td></tr></table>
+<p style="font-family:Calibri,Arial;font-size:18pt;font-weight:bold;color:#0b2a5b;margin:4pt 0 10pt">${L.financiere} (${esc(f.devise)})</p>
+<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><tr>${L.colsFin.map((h) => `<th style="background:#0b2a5b;color:#fff;padding:4pt;text-align:left">${h}</th>`).join("")}</tr>${lignes}
+<tr><td colspan="5" style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${L.total}</b></td><td style="border:0.5pt solid #ccc;padding:5pt;text-align:right"><b>${complet ? `${montantFr(total)} ${esc(f.devise)}` : "[À COMPLÉTER]"}</b></td></tr></table>
 ${f.notes.length ? `<ul style="margin:10pt 0 0;font-size:9.5pt">${f.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-<p style="margin:28pt 0 0">${c.langue === "en" ? "Date and signature" : "Fait à ……………, le ……………"}<br><br><b>${esc(s.nom)}</b></p>`;
+<p style="margin:28pt 0 0">${L.signature}<br><br><b>${esc(s.nom)}</b></p>`;
   } else {
     const l = c.lettre;
     corps += `<p style="margin:0"><b>${esc(s.nom)}</b><br>${s.coordonnees.map(esc).join("<br>")}</p>
 <p style="margin:18pt 0 0;text-align:right">${esc(l.lieu_date)}</p>
 <p style="margin:12pt 0 0">${paragraphes(l.destinataire).map(esc).join("<br>")}</p>
-<p style="margin:16pt 0 0"><b>${c.langue === "en" ? "Subject" : "Objet"} : ${esc(l.objet)}</b>${l.reference ? `<br>${c.langue === "en" ? "Reference" : "Référence"} : ${esc(l.reference)}` : ""}</p>
+<p style="margin:16pt 0 0"><b>${L.objet} : ${esc(l.objet)}</b>${l.reference ? `<br>${L.reference} : ${esc(l.reference)}` : ""}</p>
 ${paragraphes(l.corps).map((p) => `<p style="margin:10pt 0 0;text-align:justify">${esc(p)}</p>`).join("")}
 <p style="margin:12pt 0 0">${esc(l.formule)}</p>
 <p style="margin:28pt 0 0"><b>${esc(l.signature)}</b></p>`;

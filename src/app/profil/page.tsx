@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterInfoLegale, ajouterReference, mettreAJourProfil, supprimerReference } from "../actions";
 import { CoquilleApp } from "@/components/CoquilleApp";
+import { SelecteurPays } from "@/components/SelecteurPays";
+import { LANGUES_DOCUMENTS } from "@/lib/candidature";
 import { LogoOrganisation } from "@/components/LogoOrganisation";
 import { organisationActive } from "@/lib/organisation";
 import { debutDuMois, formule } from "@/lib/formules";
@@ -94,7 +96,16 @@ export default async function Profil({
           <C id="ville" label="Ville"><input id="ville" name="ville" defaultValue={org?.city ?? ""} /></C>
           <C id="annees" label="Années d'expérience"><input id="annees" name="annees" type="number" min={0} max={60} defaultValue={org?.years_experience ?? ""} /></C>
           <C id="langues" label="Langues" aide="Séparées par des virgules."><input id="langues" name="langues" defaultValue={joindre(org?.languages)} /></C>
-          <C id="pays" label="Pays visés" aide="Codes séparés par des virgules (CD = RDC, CG, CM, SN…)."><input id="pays" name="pays" defaultValue={joindre(org?.countries)} /></C>
+          <C id="langue_docs" label="Langue de mes documents" aide="CV adapté, lettre et offres générés par Libaku.">
+            <select id="langue_docs" name="langue_docs" defaultValue={org?.language ?? "auto"}>
+              {LANGUES_DOCUMENTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </C>
+        </div>
+        <div className="champ">
+          <label>Pays où je veux des missions</label>
+          <p className="discret" style={{ margin: "0 0 6px", fontSize: 13 }}>Les missions dans d'autres pays ne vous seront plus proposées (sauf celles à distance). Laissez vide pour tous les pays. Les bourses et appels de recherche ne sont pas filtrés par pays.</p>
+          <SelecteurPays name="pays" initial={org?.countries ?? []} />
         </div>
         <C id="description" label="Résumé de mon parcours"><textarea id="description" name="description" rows={5} maxLength={1500} defaultValue={org?.description ?? ""} /></C>
 
@@ -156,8 +167,13 @@ export default async function Profil({
         <h2 style={{ fontSize: 22, marginTop: 12 }}>Ce que vous cherchez</h2>
         <C id="secteurs" label="Secteurs" aide="Séparés par des virgules."><input id="secteurs" name="secteurs" defaultValue={joindre(org?.sectors)} /></C>
         <C id="mots_cles" label="Mots-clés" aide="Les mots qui décrivent vos services : ce sont eux qui font monter le score."><input id="mots_cles" name="mots_cles" defaultValue={joindre(org?.keywords)} /></C>
+        <div className="champ">
+          <label>Pays où vous intervenez</label>
+          <p className="discret" style={{ margin: "0 0 6px", fontSize: 13 }}>Laissez vide pour recevoir les opportunités de tous les pays.</p>
+          <SelecteurPays name="pays" initial={org?.countries ?? []} />
+        </div>
         <div className="grille-champs">
-          <C id="pays" label="Pays (codes)"><input id="pays" name="pays" defaultValue={joindre(org?.countries)} /></C>
+
           <C id="budget_annuel" label="Budget annuel (USD)"><input id="budget_annuel" name="budget_annuel" type="number" defaultValue={org?.annual_budget_usd ?? ""} /></C>
           <C id="montant_min" label="Montant minimum visé (USD)"><input id="montant_min" name="montant_min" type="number" defaultValue={org?.amount_min_usd ?? ""} /></C>
           <C id="montant_max" label="Montant maximum visé (USD)"><input id="montant_max" name="montant_max" type="number" defaultValue={org?.amount_max_usd ?? ""} /></C>

@@ -148,7 +148,13 @@ export function estVisee(org, o) {
     const interets = (org.interets ?? []).length ? org.interets : ["missions"];
     if (fam === "bourse") return interets.includes("bourses");
     if (fam === "recherche") return interets.includes("recherche");
-    return interets.includes("missions") && aud !== "organisation";
+    if (!interets.includes("missions") || aud === "organisation") return false;
+    // Pays choisis par l'expert : une mission ailleurs n'est pas proposee, sauf si elle se fait a distance.
+    const choisis = (org.countries ?? []).map((c) => String(c).toUpperCase());
+    const paysOffre = (o.countries ?? []).map((c) => String(c).toUpperCase());
+    if (choisis.length && paysOffre.length && !paysOffre.some((p) => choisis.includes(p))
+      && !/(a distance|distanciel|teletravail|remote|home[- ]based|virtuel)/.test(normaliser(`${o.title_fr ?? ""} ${o.title ?? ""} ${o.summary_fr ?? ""}`))) return false;
+    return true;
   }
   if (fam === "bourse") return false;
   if (fam === "recherche") return ["universite", "ong"].includes(org.org_type ?? "");

@@ -5,7 +5,7 @@ import { createClient as clientAdmin } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { enregistrerUsage, verifierQuota } from "@/lib/quota";
 import { appelerOutil, iaDisponible, MESSAGE_IA_PAUSE, modeleIA } from "@/lib/ia";
-import { SEUIL_CANDIDATURE, type Candidature, type OffreFinanciere, type OffreTechnique, type Pieces } from "@/lib/candidature";
+import { NOM_LANGUE, SEUIL_CANDIDATURE, type Candidature, type LangueDoc, type OffreFinanciere, type OffreTechnique, type Pieces } from "@/lib/candidature";
 
 const CONSIGNE = `Tu es un recruteur senior et redacteur de candidatures pour les Nations unies, la Banque mondiale,
 les ONG internationales, les bailleurs et les universites. Tu prepares pour un expert un DOSSIER DE CANDIDATURE
@@ -48,8 +48,8 @@ REGLES ABSOLUES
 - N'invente RIEN : aucun diplome, employeur, date, chiffre, budget, resultat, certification ou langue absent du CV.
   Tu peux reformuler, reordonner, regrouper et mettre en valeur ; jamais ajouter de faits.
   Si une exigence n'est pas couverte, dis-le dans adequation (niveau absent) et dans conseils, pas dans le CV.
-- Langue : celle de l'annonce d'origine (langue = "en" pour une annonce en anglais, sinon "fr"). Tout le
-  dossier (CV, lettre) est redige dans cette langue ; adequation et conseils restent en francais.
+- Langue : {LANGUE} Remplis le champ langue avec le code correspondant (fr, en, pt ou es).
+  Adequation et conseils restent en francais.
 - Bannis les cliches : « dynamique », « passionne », « motive », « rigoureux et organise », « je me permets »,
   « fort de », « n'hesitez pas ». Pas de superlatifs sans preuve.
 - Style : precis, sobre, professionnel ; phrases courtes ; dates au format du CV.`;
@@ -59,7 +59,7 @@ const LISTE = { type: "array", items: T };
 const SCHEMA = {
   type: "object",
   properties: {
-    langue: { type: "string", enum: ["fr", "en"] },
+    langue: { type: "string", enum: ["fr", "en", "pt", "es"] },
     cv: {
       type: "object",
       properties: {
@@ -117,7 +117,7 @@ OFFRE FINANCIERE (si demandee) :
   plafond budgetaire) ; si rien n'est indique, rappelle de verifier ces points.
 
 REGLES ABSOLUES : n'invente aucun fait sur l'expert (diplome, employeur, chiffre) ; s'appuie uniquement sur son CV.
-Langue des offres : celle de l'annonce d'origine (anglais si l'annonce est en anglais, sinon francais).
+Langue des offres : {LANGUE}
 Style sobre et precis ; pas de cliches ni de superlatifs.`;
 
 const SCHEMA_OFFRES = (choix: Pieces) => ({
@@ -146,7 +146,11 @@ const SCHEMA_OFFRES = (choix: Pieces) => ({
 });
 
 // Genere (ou regenere) le CV adapte et la lettre de motivation pour une offre a 50 et plus.
-export async function genererCandidature(matchId: string, choixBrut: Pieces): Promise<{ erreur?: string }> {
+export async function genererCandidature(matchId: string, choixBrut: Pieces, langueBrute = "auto"): Promise<{ erreur?: string }> {
+  const langueChoisie = (["fr", "en", "pt", "es"].includes(langueBrute) ? langueBrute : null) as LangueDoc | null;
+  const regleLangue = langueChoisie
+    ? `TOUS les documents sont rediges en ${NOM_LANGUE[langueChoisie]} (choix de l'expert), quelle que soit la langue de l'annonce.`
+    : "celle de l'annonce d'origine (anglais pour une annonce en anglais, portugais ou espagnol de meme, sinon francais).";
   const choix: Pieces = {
     lettre: !!choixBrut?.lettre, offre_technique: !!choixBrut?.offre_technique, offre_financiere: !!choixBrut?.offre_financiere,
     pages: Math.min(15, Math.max(1, Math.round(Number(choixBrut?.pages) || 5))),
@@ -206,7 +210,7 @@ export async function genererCandidature(matchId: string, choixBrut: Pieces): Pr
   const [r, ro] = await Promise.all([
     appelerOutil<Candidature>({
       usage: "redaction",
-      systeme: CONSIGNE,
+      systeme: CONSIGNE.replace("{LANGUE}", regleLangue),
       message,
       outil: "enregistrer_candidature",
       description: "Enregistre le CV adapté à l'offre, la lettre de motivation si demandée, le tableau d'adéquation et les conseils.",
@@ -217,7 +221,7 @@ export async function genererCandidature(matchId: string, choixBrut: Pieces): Pr
     avecOffres
       ? appelerOutil<{ offre_technique?: OffreTechnique; offre_financiere?: OffreFinanciere }>({
           usage: "redaction",
-          systeme: CONSIGNE_OFFRES.replace("{PAGES}", String(choix.pages)).replace("{MOTS}", String(choix.pages * 430)),
+          systeme: CONSIGNE_OFFRES.replace("{LANGUE}", regleLangue).replace("{PAGES}", String(choix.pages)).replace("{MOTS}", String(choix.pages * 430)),
           message,
           outil: "enregistrer_offres",
           description: "Enregistre l'offre technique et/ou l'offre financière de l'expert.",
@@ -231,6 +235,7 @@ export async function genererCandidature(matchId: string, choixBrut: Pieces): Pr
   if (ro && "erreur" in ro) return { erreur: `Offres : ${ro.erreur}` };
   const c = r.donnees;
   c.pieces = choix;
+  if (langueChoisie) c.langue = langueChoisie;
   if (!choix.lettre) c.lettre = { lieu_date: "", destinataire: "", objet: "", reference: "", corps: "", formule: "", signature: "" };
   c.offre_technique = ro && "donnees" in ro ? ro.donnees.offre_technique ?? null : null;
   c.offre_financiere = ro && "donnees" in ro ? ro.donnees.offre_financiere ?? null : null;

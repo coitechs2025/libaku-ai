@@ -6,7 +6,7 @@ import { BoutonImprimer } from "@/components/BoutonImprimer";
 import { BoutonCandidature } from "@/components/BoutonCandidature";
 import { BoutonCopier } from "@/components/BoutonCopier";
 import { iaDisponible, MESSAGE_IA_PAUSE } from "@/lib/ia";
-import { detecterPieces, LIBELLES, paragraphes, SEUIL_CANDIDATURE, type Candidature, type Pieces } from "@/lib/candidature";
+import { detecterPieces, langueDe, LIBELLES, paragraphes, SEUIL_CANDIDATURE, type Candidature, type Pieces } from "@/lib/candidature";
 import { OffreFinanciereEditable } from "@/components/OffreFinanciereEditable";
 import { clientAdmin } from "@/lib/paiements";
 
@@ -35,14 +35,14 @@ export default async function DossierCandidature({ params }: { params: Promise<{
   const demande = ["CV", ...(detection.lettre ? ["lettre de motivation"] : []), ...(detection.offre_technique ? [`offre technique${detection.indices.some((x) => x.startsWith("Limite")) ? ` (${detection.pages} pages max.)` : ""}`] : []), ...(detection.offre_financiere ? ["offre financière"] : [])];
 
   const [{ data: org }, { data: dossier }, iaActive] = await Promise.all([
-    supabase.from("organizations").select("name, org_type, cv_updated_at").eq("id", m.organization_id).single(),
+    supabase.from("organizations").select("name, org_type, cv_updated_at, language").eq("id", m.organization_id).single(),
     supabase.from("match_candidatures").select("content, created_at").eq("match_id", m.id).maybeSingle(),
     iaDisponible(),
   ]);
   if (org?.org_type !== "consultant") redirect(`/opportunite/${m.id}/redaction`);
   const c = (dossier?.content ?? null) as Candidature | null;
   const eligible = m.score >= SEUIL_CANDIDATURE;
-  const L = LIBELLES[c?.langue === "en" ? "en" : "fr"];
+  const L = LIBELLES[langueDe(c)];
   const avecLettre = !!c && (c.pieces ? c.pieces.lettre : true) && !!c.lettre?.corps;
   const motsTech = c?.offre_technique ? [c.offre_technique.titre, ...c.offre_technique.sections.map((x) => `${x.titre} ${x.contenu}`), ...c.offre_technique.plan_travail.map((r) => `${r.activite} ${r.livrable} ${r.periode}`)].join(" ").split(/\s+/).length : 0;
   const peutGenerer = eligible && !!org?.cv_updated_at && iaActive;
@@ -80,7 +80,7 @@ export default async function DossierCandidature({ params }: { params: Promise<{
             <div><b>Offre technique et financière</b><span>Pour les appels à consultants : compréhension des TdR, méthodologie et plan de travail dans la limite de pages ; budget à chiffrer.</span></div>
           </div>
           {bandeauDemande}
-          {peutGenerer && <BoutonCandidature matchId={m.id} detection={choixInitial} />}
+          {peutGenerer && <BoutonCandidature matchId={m.id} detection={choixInitial} langueProfil={org?.language ?? "auto"} />}
           {eligible && org?.cv_updated_at && !iaActive && <p className="ia-pause">{MESSAGE_IA_PAUSE}</p>}
           <p className="cand-garantie">Rien n'est inventé : diplômes, employeurs, dates et chiffres viennent uniquement de votre CV. Les deux documents se téléchargent en Word, modifiables, ou en PDF.</p>
           {!eligible && <p className="erreur">Ce service est proposé pour les offres à {SEUIL_CANDIDATURE}/100 et plus : celle-ci est à {m.score}/100.</p>}
@@ -114,7 +114,7 @@ export default async function DossierCandidature({ params }: { params: Promise<{
             {peutGenerer && (
               <details className="cand-regen">
                 <summary>Changer les pièces ou régénérer le dossier</summary>
-                <BoutonCandidature matchId={m.id} detection={c.pieces ?? choixInitial} relance />
+                <BoutonCandidature matchId={m.id} detection={c.pieces ?? choixInitial} langueProfil={c.langue ?? org?.language ?? "auto"} relance />
               </details>
             )}
           </section>
@@ -168,7 +168,7 @@ export default async function DossierCandidature({ params }: { params: Promise<{
             <div className="lettre-exp"><b>{c.cv.nom}</b>{c.cv.coordonnees.map((x, i) => <span key={i}>{x}</span>)}</div>
             <p className="lettre-date">{c.lettre.lieu_date}</p>
             <p className="lettre-dest">{paragraphes(c.lettre.destinataire).map((l, i) => <span key={i}>{l}</span>)}</p>
-            <p className="lettre-objet"><b>{c.langue === "en" ? "Subject" : "Objet"} : {c.lettre.objet}</b>{c.lettre.reference && <><br />{c.langue === "en" ? "Reference" : "Référence"} : {c.lettre.reference}</>}
+            <p className="lettre-objet"><b>{L.objet} : {c.lettre.objet}</b>{c.lettre.reference && <><br />{L.reference} : {c.lettre.reference}</>}
               <BoutonCopier texte={`${c.lettre.objet}\n\n${c.lettre.corps}\n\n${c.lettre.formule}\n\n${c.lettre.signature}`} />
             </p>
             {paragraphes(c.lettre.corps).map((p, i) => <p key={i} className="lettre-par">{p}</p>)}
@@ -179,7 +179,7 @@ export default async function DossierCandidature({ params }: { params: Promise<{
           {c.offre_technique && (
             <article className="rapport cv-feuille offre-feuille">
               <p className="offre-nom">{c.cv.nom}</p>
-              <h1 className="offre-type">{c.langue === "en" ? "Technical proposal" : "Offre technique"}</h1>
+              <h1 className="offre-type">{L.technique}</h1>
               <p className="cv-titre">{c.offre_technique.titre}</p>
               <p className="offre-pages">≈ {Math.max(1, Math.round((motsTech / 430) * 10) / 10).toLocaleString("fr-FR")} page(s) Word{c.pieces?.pages ? ` · limite fixée : ${c.pieces.pages} pages` : ""}</p>
               {c.offre_technique.sections.map((x, i) => (
@@ -190,8 +190,8 @@ export default async function DossierCandidature({ params }: { params: Promise<{
               ))}
               {c.offre_technique.plan_travail.length > 0 && (
                 <section className="cv-bloc">
-                  <h2>{c.langue === "en" ? "Work plan" : "Plan de travail et calendrier"}</h2>
-                  <table className="of-table"><thead><tr><th>Activité</th><th>Livrable</th><th>Période</th></tr></thead>
+                  <h2>{L.plan}</h2>
+                  <table className="of-table"><thead><tr>{L.cols.map((h) => <th key={h}>{h}</th>)}</tr></thead>
                     <tbody>{c.offre_technique.plan_travail.map((r, i) => <tr key={i}><td>{r.activite}</td><td>{r.livrable}</td><td>{r.periode}</td></tr>)}</tbody>
                   </table>
                 </section>
@@ -202,8 +202,8 @@ export default async function DossierCandidature({ params }: { params: Promise<{
           {c.offre_financiere && (
             <article className="rapport cv-feuille offre-feuille">
               <p className="offre-nom">{c.cv.nom}</p>
-              <h1 className="offre-type">{c.langue === "en" ? "Financial proposal" : "Offre financière"}</h1>
-              <OffreFinanciereEditable matchId={m.id} offre={c.offre_financiere} langue={c.langue === "en" ? "en" : "fr"} />
+              <h1 className="offre-type">{L.financiere}</h1>
+              <OffreFinanciereEditable matchId={m.id} offre={c.offre_financiere} total={L.total} />
             </article>
           )}
           <p className="cand-pied">Documents préparés avec Libaku AI à partir de votre CV. Relisez-les et ajustez-les avant tout envoi.</p>

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { montantFr, totalLigne, type OffreFinanciere } from "@/lib/candidature";
 
 // Tableau de l'offre financiere : l'expert saisit ses prix (taux journalier...), les totaux se calculent.
-export function OffreFinanciereEditable({ matchId, offre, langue }: { matchId: string; offre: OffreFinanciere; langue: "fr" | "en" }) {
+export function OffreFinanciereEditable({ matchId, offre, total: libelleTotal }: { matchId: string; offre: OffreFinanciere; total: string }) {
   const [prix, setPrix] = useState<(number | null)[]>(offre.lignes.map((l) => l.prix_unitaire));
   const totaux = offre.lignes.map((l, i) => totalLigne(l, prix[i]));
   const complet = totaux.every((t) => t != null);
@@ -30,7 +30,7 @@ export function OffreFinanciereEditable({ matchId, offre, langue }: { matchId: s
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td colSpan={5}>{langue === "en" ? "TOTAL (all inclusive)" : "TOTAL (tout compris)"}</td><td className="num">{complet ? `${montantFr(total)} ${offre.devise}` : "À compléter"}</td></tr></tfoot>
+          <tfoot><tr><td colSpan={5}>{libelleTotal}</td><td className="num">{complet ? `${montantFr(total)} ${offre.devise}` : "À compléter"}</td></tr></tfoot>
         </table>
       </div>
       {offre.notes.length > 0 && <ul className="of-notes">{offre.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
