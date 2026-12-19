@@ -161,7 +161,7 @@ export default async function Pilotage() {
           <h2 style={{ fontSize: 20, margin: 0 }}>Alertes e-mail aux inscrits</h2>
           <p className="discret" style={{ margin: "4px 0 0", fontSize: 14 }}>
             {mailOk
-              ? <>Un seul e-mail par inscrit et par jour (vers 7 h), regroupant toutes ses nouvelles opportunités ; vous recevez le bilan quotidien sur c.masimango@libakuai.com.{derniereAlerte?.date ? ` Dernier envoi : ${quand(reglageAlertes?.updated_at)} · ${derniereAlerte.envoyes ?? 0} e-mail(s), ${derniereAlerte.signalees ?? 0} opportunité(s)${derniereAlerte.erreurs ? `, ${derniereAlerte.erreurs} échec(s)` : ""}.` : " Aucun envoi pour l'instant."}</>
+              ? <>Un seul e-mail par inscrit et par jour (vers 7 h), regroupant toutes ses nouvelles opportunités ; un rappel quotidien (5 au maximum) aux inscriptions inachevées ; vous recevez le bilan quotidien sur c.masimango@libakuai.com.{derniereAlerte?.date ? ` Dernier envoi : ${quand(reglageAlertes?.updated_at)} · ${derniereAlerte.envoyes ?? 0} e-mail(s), ${derniereAlerte.signalees ?? 0} opportunité(s)${derniereAlerte.erreurs ? `, ${derniereAlerte.erreurs} échec(s)` : ""}.` : " Aucun envoi pour l'instant."}</>
               : <>Pas encore actif : ajoutez la variable <b>SMTP_PASSWORD</b> (mot de passe de noreply@libakuai.com) dans hPanel, puis redéployez.</>}
           </p>
         </div>
@@ -227,7 +227,7 @@ export default async function Pilotage() {
           <h2 style={{ fontSize: 22, marginTop: 36 }}>Inscriptions inachevées ({sansOrganisation.length})</h2>
           <p className="discret" style={{ marginTop: 4 }}>Comptes créés, mais le profil n'a pas été terminé (CV non déposé, formulaire abandonné) : à relancer par e-mail ou WhatsApp.</p>
           <table className="tableau-simple">
-            <thead><tr><th>Nom</th><th>Profil choisi</th><th>E-mail</th><th>Créé le</th><th>Dernière connexion</th></tr></thead>
+            <thead><tr><th>Nom</th><th>Profil choisi</th><th>E-mail</th><th>Créé le</th><th>Rappels envoyés</th></tr></thead>
             <tbody>
               {sansOrganisation.map((u) => {
                 const p = u.user_metadata?.profil_type as string | undefined;
@@ -237,7 +237,7 @@ export default async function Pilotage() {
                     <td>{p === "consultant" ? "💼 Consultant" : p === "academique" ? "🎓 Enseignant / chercheur / étudiant" : p === "organisation" ? "🏢 Organisation" : "—"}</td>
                     <td><a href={`mailto:${u.email}?subject=${encodeURIComponent("Finalisez votre profil Libaku AI")}`}>{u.email}</a></td>
                     <td>{quand(u.created_at)}</td>
-                    <td>{quand(u.last_sign_in_at)}</td>
+                    <td>{((u.app_metadata?.relances as { n?: number } | undefined)?.n ?? 0)} / 5</td>
                   </tr>
                 );
               })}

@@ -73,6 +73,48 @@ export async function envoyerAlertes({ jusqua = Infinity } = {}) {
   return { envoyes, signalees, erreurs };
 }
 
+// Relance du matin pour les inscriptions inachevees : un rappel par jour, 5 au maximum
+// (au-dela, les messages finiraient en courrier indesirable et nuiraient a l'adresse libakuai.com).
+const MAX_RELANCES = 5;
+export async function relancerInacheves({ jusqua = Infinity } = {}) {
+  if (!mailDisponible()) return { relances: 0 };
+  const [{ data: users }, { data: membres }] = await Promise.all([
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    db.from("members").select("user_id"),
+  ]);
+  const avec = new Set((membres ?? []).map((m) => m.user_id));
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  let relances = 0, terminees = 0;
+  for (const u of users?.users ?? []) {
+    if (Date.now() > jusqua) break;
+    if (avec.has(u.id) || !u.email) continue;
+    const suivi = u.app_metadata?.relances ?? { n: 0, date: null };
+    if (suivi.n >= MAX_RELANCES) { terminees++; continue; }
+    if (suivi.date === aujourdhui) continue;
+    if (Date.now() - new Date(u.created_at).getTime() < 12 * 3_600_000) continue; // laisser le temps de finir seul
+    const nom = u.user_metadata?.full_name ? `Bonjour ${esc(String(u.user_metadata.full_name).split(" ")[0])},` : "Bonjour,";
+    const p = u.user_metadata?.profil_type;
+    const etape = p === "organisation"
+      ? "présentez votre organisation (secteurs, pays, références) : cela prend environ 5 minutes."
+      : "déposez votre CV, ou remplissez votre profil à la main si vous n'avez pas de PDF sous la main : cela prend 2 minutes.";
+    const pour = p === "organisation" ? "les appels d'offres, subventions et appels à projets" : p === "academique" ? "les bourses, appels de recherche et fellowships" : "les missions de consultance";
+    const lien = `${SITE}/demarrage${p ? `?profil=${p}` : ""}`;
+    const corps = `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${nom}<br>Votre compte Libaku AI est créé, mais votre profil n'est pas encore terminé. Sans profil, Libaku ne peut pas encore vous envoyer ${pour} qui vous correspondent.</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 12px">Il vous reste une seule étape : ${etape}</p>
+<p style="margin:22px 0 10px"><a href="${lien}" style="background:#f7891f;color:#fff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:24px;display:inline-block">Terminer mon inscription</a></p>
+<p style="font-size:13px;color:#5b6b8c;margin:14px 0 0">Connectez-vous avec votre adresse ${esc(u.email)} et le mot de passe choisi à l'inscription. Une question ? Répondez simplement à cet e-mail. Libaku est gratuit pendant la phase pilote.</p>`;
+    try {
+      await envoyerMail({ a: u.email, sujet: "Votre profil Libaku AI vous attend", html: gabarit("Plus qu'une étape pour recevoir vos opportunités", corps),
+        texte: `Terminez votre inscription sur Libaku AI : ${lien}` });
+      await db.auth.admin.updateUserById(u.id, { app_metadata: { ...(u.app_metadata ?? {}), relances: { n: suivi.n + 1, date: aujourdhui } } });
+      relances++;
+    } catch (e) {
+      console.error(`Relance non envoyee a ${u.email} :`, e.message);
+    }
+  }
+  return { relances, relances_terminees: terminees };
+}
+
 // Bilan quotidien pour le gestionnaire de la plateforme.
 export async function envoyerBilanAdmin(bilanAlertes) {
   if (!mailDisponible()) return false;
@@ -95,8 +137,8 @@ export async function envoyerBilanAdmin(bilanAlertes) {
 <p style="font-size:15px;margin:0 0 6px"><b>${nouveaux.length}</b> nouveau${nouveaux.length > 1 ? "x" : ""} compte${nouveaux.length > 1 ? "s" : ""} en 24 h · <b>${tous.length}</b> au total</p>
 <ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${nouveaux.map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)}${avec.has(u.id) ? " ✅ profil terminé" : " ⏳ profil inachevé"}`)).join("") || li("Aucun")}</ul>
 <p style="font-size:15px;margin:0 0 6px"><b>${(orgs24 ?? []).length}</b> profil${(orgs24 ?? []).length > 1 ? "s" : ""} créé${(orgs24 ?? []).length > 1 ? "s" : ""} en 24 h</p>
-<p style="font-size:15px;margin:14px 0 6px">⏳ <b>${inacheves.length}</b> inscription${inacheves.length > 1 ? "s" : ""} inachevée${inacheves.length > 1 ? "s" : ""} à relancer</p>
-<ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${inacheves.slice(0, 20).map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)}`)).join("") || li("Aucune")}</ul>
+<p style="font-size:15px;margin:14px 0 6px">⏳ <b>${inacheves.length}</b> inscription${inacheves.length > 1 ? "s" : ""} inachevée${inacheves.length > 1 ? "s" : ""} · <b>${bilanAlertes?.relances ?? 0}</b> rappel${(bilanAlertes?.relances ?? 0) > 1 ? "s" : ""} envoyé${(bilanAlertes?.relances ?? 0) > 1 ? "s" : ""} ce matin</p>
+<ul style="padding-left:18px;font-size:14px;margin:0 0 14px">${inacheves.slice(0, 20).map((u) => li(`${esc(u.user_metadata?.full_name || "—")} · ${typeDe(u.user_metadata?.profil_type)} · ${esc(u.email)} · ${(u.app_metadata?.relances?.n ?? 0)}/5 rappel(s)`)).join("") || li("Aucune")}</ul>
 <p style="font-size:15px;margin:14px 0 6px">📰 <b>${opps24 ?? 0}</b> nouvelle${(opps24 ?? 0) > 1 ? "s" : ""} opportunité${(opps24 ?? 0) > 1 ? "s" : ""} en 24 h · <b>${ouvertes ?? 0}</b> ouvertes</p>
 <p style="font-size:15px;margin:6px 0">✉️ <b>${bilanAlertes?.envoyes ?? 0}</b> alerte${(bilanAlertes?.envoyes ?? 0) > 1 ? "s" : ""} envoyée${(bilanAlertes?.envoyes ?? 0) > 1 ? "s" : ""} aux inscrits (${bilanAlertes?.signalees ?? 0} opportunités signalées${bilanAlertes?.erreurs ? `, ${bilanAlertes.erreurs} échec(s)` : ""})</p>
 <p style="font-size:15px;margin:6px 0">🔌 Sources en panne : ${(pannes ?? []).map((s) => esc(s.name)).join(", ") || "aucune"}</p>
@@ -112,7 +154,7 @@ export async function tourneeQuotidienne({ forcer = false, jusqua = Infinity } =
   const { data: reglage } = await db.from("app_settings").select("value").eq("key", "alertes").maybeSingle();
   const dejaFait = reglage?.value?.date === aujourdhui;
   if (!forcer && (dejaFait || new Date().getUTCHours() < 6)) return "pas encore l'heure";
-  const bilan = await envoyerAlertes({ jusqua });
+  const bilan = { ...(await envoyerAlertes({ jusqua })), ...(await relancerInacheves({ jusqua })) };
   let admin = false;
   try { admin = await envoyerBilanAdmin(bilan); } catch (e) { console.error("Bilan admin non envoye :", e.message); }
   await db.from("app_settings").upsert({ key: "alertes", value: { date: aujourdhui, ...bilan, bilan_admin: admin }, updated_at: new Date().toISOString() });
