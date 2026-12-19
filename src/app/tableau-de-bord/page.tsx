@@ -57,16 +57,20 @@ export default async function TableauDeBord({
   const { data, error } = await supabase
     .from("matches")
     .select(
-      "id, created_at, score, explanation, is_favorite, missing_documents, opportunities!inner(id, title, title_fr, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
+      "id, created_at, score, score_details, explanation, is_favorite, missing_documents, opportunities!inner(id, title, title_fr, issuer, family, deadline, amount_min, amount_max, currency, is_dilutive, created_at)"
     )
     .eq("organization_id", membre.organization_id)
     .neq("status", "ignore")
     .gte("score", 25) // sous 25 : ecartee (hors metier selon la verification du CV)
     .order("score", { ascending: false })
-    .limit(200);
+    .limit(400);
 
   const acces = await accesOrganisation(supabase, membre.organization_id);
-  const toutes = ((data ?? []) as unknown as Correspondance[]).filter((m) => m.opportunities);
+  // Seules les offres verifiees par le recruteur IA (metier ou activite confirmes) sont affichees.
+  const brutes = ((data ?? []) as unknown as (Correspondance & { score_details: { empreinte?: string; metier?: { cle?: string; retenu?: boolean } } | null })[]).filter((m) => m.opportunities);
+  const verifiee = (m: (typeof brutes)[number]) => !!m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte;
+  const enVerification = brutes.filter((m) => !verifiee(m) && !m.is_favorite).length;
+  const toutes = brutes.filter((m) => m.is_favorite || (verifiee(m) && m.score_details!.metier!.retenu)).slice(0, 200);
   const fermees = verrouillees(acces, toutes);
   // Onglets utiles seulement : ceux des familles presentes (plus « Toutes »).
   const presentes = new Set(toutes.map((m) => m.opportunities!.family));
@@ -159,6 +163,12 @@ export default async function TableauDeBord({
       </nav>
 
       {error && <p className="erreur">{error.message}</p>}
+      {enVerification > 0 && !sauvegardes && (
+        <p className="verif-encours">
+          <b>{enVerification} offre{enVerification > 1 ? "s" : ""} en cours de vérification.</b> Libaku compare chaque annonce à votre
+          {acces.consultant ? " CV" : " profil et à vos références"} avant de vous la montrer ; celles qui ne correspondent pas à votre métier sont écartées.
+        </p>
+      )}
 
       <div className="liste">
         {lignes.length === 0 && (

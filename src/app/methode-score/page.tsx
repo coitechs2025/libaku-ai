@@ -36,6 +36,14 @@ export default function MethodeScore() {
         Délai restant (6 points à 14 jours ou plus, 4 entre 7 et 14 jours, 1 sous 7 jours, 3 si la date n'est pas connue)
         et montant compris dans votre fourchette (4 points, 2 si l'un des deux n'est pas connu).
       </p>
+      <h2>Vérifié par un recruteur, pas seulement par des mots-clés</h2>
+      <p>
+        Un mot commun ne suffit pas. Avant d'être affichée ou envoyée par e-mail, chaque annonce est relue par l'IA de Libaku
+        dans le rôle d'un comité de sélection : pour un expert, avec son CV (a-t-il déjà exercé ce métier ? une bourse de master
+        vise-t-elle vraiment son niveau ?) ; pour une organisation, avec sa description et ses références (le cœur de l'appel
+        relève-t-il de son métier ? son type est-il admissible ?). Les annonces hors métier sont écartées. Pour les autres, le
+        score final combine ce jugement (65 %) et la proximité des textes (35 %), et la phrase « Pourquoi » explique la décision.
+      </p>
       <h2>Un score stable</h2>
       <p>
         Une fois calculé, le score d'une annonce ne bouge plus tant que rien ne change. Il n'est recalculé que si votre profil

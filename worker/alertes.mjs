@@ -38,8 +38,8 @@ export async function envoyerAlertes({ jusqua = Infinity } = {}) {
       .eq("organization_id", org.id).is("alerted_at", null).gte("score", SEUIL)
       .eq("opportunities.status", "ouvert").order("score", { ascending: false }).limit(500);
     const valides = (matchs ?? []).filter((m) => (!m.opportunities.deadline || m.opportunities.deadline > maintenant)
-      // Profil individuel : seulement les offres dont le metier a ete verifie par le recruteur IA.
-      && (org.org_type !== "consultant" || (m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte && m.score_details.metier.retenu)));
+      // Seulement les offres dont le metier (ou l'activite) a ete verifie par le recruteur IA.
+      && !!(m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte && m.score_details.metier.retenu));
     if (!valides.length) continue;
     let a = org.alert_email;
     if (!a) {

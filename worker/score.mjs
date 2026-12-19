@@ -299,7 +299,7 @@ async function chargerContexteOrg(org, idf) {
   };
 }
 
-async function scorerOrgs(orgs, opps, { jusqua = Infinity, maxAppels = 2 } = {}) {
+async function scorerOrgs(orgs, opps, { jusqua = Infinity, maxAppels = 6 } = {}) {
   const idf = calculerIdf(opps);
   const vOpps = opps.map((o) => vecteur(jetons(texteOpportunite(o)), idf));
   let n = 0;
@@ -368,7 +368,7 @@ async function opportunitesOuvertes() {
   return data ?? [];
 }
 
-export async function scorerTout({ jusqua = Infinity, maxAppels = 2 } = {}) {
+export async function scorerTout({ jusqua = Infinity, maxAppels = 6 } = {}) {
   // Les annonces dont la date limite est passee sont closes : elles ne sont plus proposees.
   await db.from("opportunities").update({ status: "clos" }).eq("status", "ouvert").lt("deadline", new Date().toISOString());
   const { data: orgs, error } = await db.from("organizations").select("*");
@@ -377,7 +377,7 @@ export async function scorerTout({ jusqua = Infinity, maxAppels = 2 } = {}) {
 }
 
 // Premiere collecte d'une organisation qui vient de s'inscrire (appelee a la fin du parcours).
-export async function scorerOrganisation(orgId, { jusqua = Date.now() + 90_000, maxAppels = 3 } = {}) {
+export async function scorerOrganisation(orgId, { jusqua = Date.now() + 90_000, maxAppels = 6 } = {}) {
   const { data: org, error } = await db.from("organizations").select("*").eq("id", orgId).single();
   if (error) throw error;
   return scorerOrgs([org], await opportunitesOuvertes(), { jusqua, maxAppels });

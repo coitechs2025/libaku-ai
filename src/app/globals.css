@@ -849,3 +849,4 @@ a.pilotage-tuile:hover { border-color: var(--vert); }
   .of-actions, .cand-regen { display: none; }
   .of-table input { border: 0; background: none; }
 }
+.verif-encours { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--vert-pale); color: var(--foret); font-size: 14px; line-height: 1.5; }

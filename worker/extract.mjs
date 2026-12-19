@@ -187,8 +187,19 @@ export async function extraireLot({ jusqua = Infinity } = {}) {
           fingerprint: empreinte,
           status: deadline && new Date(deadline) < new Date() ? "clos" : "ouvert",
       };
+      // Famille corrigee : une consultance, une evaluation de programme ou un avis aux cabinets est un marche,
+      // meme si le sujet est « recherche » ; un appel a propositions de recherche reste en recherche.
+      const typeTitre = `${f.type ?? ""} ${f.titre_fr ?? ""} ${f.titre ?? ""}`;
+      if (["recherche", "bourse"].includes(fiche.family) && /(consultan|appel d.offres|\bEOI\b|\bREOI\b|\bRFEI\b|\bRFQ\b|\bRFP\b|request for|manifestation d.int|termes de r|cabinet)/i.test(typeTitre) && !/appel (a|à) propositions/i.test(f.type ?? "")) fiche.family = "marche";
       // Meme annonce relue (ex. avec ses pieces jointes) : on met a jour la fiche existante.
-      const { data: existante } = await db.from("opportunities").select("id").eq("url", page.url).limit(1).maybeSingle();
+      let { data: existante } = await db.from("opportunities").select("id").eq("url", page.url).limit(1).maybeSingle();
+      // Meme annonce publiee ailleurs avec une date differente ou manquante : meme titre, meme emetteur -> une seule fiche.
+      if (!existante && (f.titre_fr || f.titre)) {
+        const { data: memes } = await db.from("opportunities").select("id, title, title_fr, issuer").eq("status", "ouvert")
+          .ilike("title_fr", (f.titre_fr || f.titre).replace(/[%_]/g, " ").slice(0, 200)).limit(5);
+        existante = (memes ?? []).find((x) => normaliser(x.issuer ?? "") === normaliser(f.organisme ?? "") || !x.issuer || !f.organisme) ?? null;
+        if (existante && !deadline) delete fiche.deadline;
+      }
       const { error: e } = existante
         ? await db.from("opportunities").update({ ...fiche, fingerprint: undefined }).eq("id", existante.id)
         // Meme empreinte = meme annonce vue sur un autre site : on ne la duplique pas.
