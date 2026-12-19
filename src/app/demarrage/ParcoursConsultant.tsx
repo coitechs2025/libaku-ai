@@ -92,10 +92,13 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
     if (!creer) { setEtape(1); return; }
     setEnvoi(true);
     // Sans mots-cles saisis, le metier et les domaines en tiennent lieu (le recruteur IA lit aussi le titre).
-    const mots = motsCles.length ? motsCles : [titre.trim(), ...secteurs].filter(Boolean);
+    const enCoursMots = saisieMot.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+    const tousMots = [...motsCles, ...enCoursMots.filter((x) => !motsCles.includes(x))];
+    const toutesFormations = saisieFormation.trim() ? [...formation, saisieFormation.trim()] : formation;
+    const mots = tousMots.length ? tousMots : [titre.trim(), ...secteurs].filter(Boolean);
     const r = await creerConsultant({
       nom, titre, telephone, email, ville, pays, annees: annees ? Number(annees) : null,
-      langues, formation, secteurs, motsCles: mots, resume, profilIndividuel, interets,
+      langues, formation: toutesFormations, secteurs, motsCles: mots, resume, profilIndividuel, interets,
     });
     if (r.erreur || !r.orgId) { setEnvoi(false); setErreur(r.erreur ?? "Création impossible."); return; }
     let chemin: string | null = null;
@@ -205,7 +208,17 @@ export function ParcoursConsultant({ publicVise = "consultant", nomInitial, emai
               <div className="pc-bloc">
                 <span className="pc-label">Compétences et mots-clés ({motsCles.length})</span>
                 <div className="pc-puces">{motsCles.map((m) => <button type="button" key={m} className="pc-puce on" onClick={() => setMotsCles(motsCles.filter((x) => x !== m))} aria-label={`Retirer ${m}`}>{m} ×</button>)}</div>
-                <input value={saisieMot} onChange={(e) => setSaisieMot(e.target.value)} placeholder="Ajouter une compétence puis Entrée (ex. KoboToolbox, évaluation finale)"
+                <input value={saisieMot} onChange={(e) => {
+                    // Sur telephone, la virgule ou le point-virgule valide la competence (la touche Entree n'est pas toujours transmise).
+                    const v = e.target.value;
+                    if (/[,;]/.test(v)) {
+                      const nouveaux = v.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+                      const dernier = /[,;]\s*$/.test(v) ? "" : nouveaux.pop() ?? "";
+                      setMotsCles((l) => [...l, ...nouveaux.filter((x) => !l.includes(x))]);
+                      setSaisieMot(dernier);
+                    } else setSaisieMot(v);
+                  }} onBlur={() => { const v = saisieMot.trim(); if (v) { setMotsCles((l) => (l.includes(v) ? l : [...l, v])); setSaisieMot(""); } }}
+                  enterKeyHint="done" placeholder="Ex. KoboToolbox, évaluation finale, SIG (séparez par des virgules)"
                   onKeyDown={(e) => { if ((e.key === "Enter" || e.key === ",") && saisieMot.trim()) { e.preventDefault(); if (!motsCles.includes(saisieMot.trim())) setMotsCles([...motsCles, saisieMot.trim()]); setSaisieMot(""); } }} style={{ marginTop: 10 }} />
               </div>
               <div className="pc-bloc">
