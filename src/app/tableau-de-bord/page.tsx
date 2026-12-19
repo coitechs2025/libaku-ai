@@ -72,6 +72,7 @@ export default async function TableauDeBord({
   const brutes = ((data ?? []) as unknown as (Correspondance & { score_details: { empreinte?: string; metier?: { cle?: string; retenu?: boolean } } | null })[]).filter((m) => m.opportunities);
   const verifiee = (m: (typeof brutes)[number]) => !!m.score_details?.metier && m.score_details.metier.cle === m.score_details.empreinte;
   const enVerification = brutes.filter((m) => !verifiee(m) && !m.is_favorite).length;
+  const ecartees = brutes.filter((m) => verifiee(m) && !m.score_details!.metier!.retenu).length;
   const toutes = brutes.filter((m) => m.is_favorite || (verifiee(m) && m.score_details!.metier!.retenu)).slice(0, 200);
   const fermees = verrouillees(acces, toutes);
   // Onglets utiles seulement : ceux des familles presentes (plus « Toutes »).
@@ -182,11 +183,13 @@ export default async function TableauDeBord({
       <div className="liste">
         {lignes.length === 0 && (
           <div className="carte vide">
-            <h2>{sauvegardes ? "Aucune opportunité sauvegardée" : "Rien pour l'instant"}</h2>
-            <p className="discret" style={{ maxWidth: 520, margin: "12px auto 0", fontSize: 15 }}>
+            <h2>{sauvegardes ? "Aucune opportunité sauvegardée" : ecartees > 0 ? "Aucune offre à la hauteur de votre profil pour l'instant" : "Rien pour l'instant"}</h2>
+            <p className="discret" style={{ maxWidth: 560, margin: "12px auto 0", fontSize: 15 }}>
               {sauvegardes
                 ? "Utilisez le bouton signet d'une opportunité pour la retrouver ici."
-                : "La collecte tourne toutes les deux heures. Plus votre profil est précis (secteurs, mots-clés), meilleurs sont les résultats."}
+                : ecartees > 0
+                  ? `Libaku a déjà examiné ${ecartees} offre${ecartees > 1 ? "s" : ""} pour vous et les a écartées : elles ne correspondaient pas vraiment à votre métier. Plutôt que de vous envoyer des offres hors sujet, Libaku continue de chercher toutes les deux heures et vous prévient par e-mail dès qu'une offre vous correspond.`
+                  : "La collecte tourne toutes les deux heures. Plus votre profil est précis (métier, compétences, CV), meilleurs sont les résultats."}
             </p>
             {!sauvegardes && <Link href="/profil" className="btn btn-foret" style={{ marginTop: 24 }}>Compléter mon profil</Link>}
           </div>
